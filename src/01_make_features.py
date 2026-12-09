@@ -351,6 +351,13 @@ def main():
     elif os.path.exists(file_kihon):
         print(f"  基本.csv を使用")
         df_race = read_csv(file_kihon)
+        # 実験用: 古い年代(2006-2012など)を前に足す(環境変数 PREPEND_KIHON / PREPEND_HORSE)
+        if os.environ.get('PREPEND_KIHON'):
+            _pre = read_csv(os.environ['PREPEND_KIHON'])
+            _lo = pd.to_numeric(df_race['日付'], errors='coerce').min()
+            _pre = _pre[pd.to_numeric(_pre['日付'], errors='coerce') < _lo]
+            df_race = pd.concat([_pre, df_race], ignore_index=True)
+            print(f'  [実験] 古い年代を前に追加(基本): {len(_pre):,}行')
         # 基本.csvは '馬名' 列 → '馬名S' に統一
         if '馬名' in df_race.columns and '馬名S' not in df_race.columns:
             df_race = df_race.rename(columns={'馬名': '馬名S'})
@@ -460,6 +467,12 @@ def main():
     if not args.test2012:
         file_horse_use = file_horse if os.path.exists(file_horse) else file_horse_old
         df_horse = read_csv(file_horse_use)
+        if os.environ.get('PREPEND_HORSE'):
+            _preh = read_csv(os.environ['PREPEND_HORSE'])
+            _loh = pd.to_numeric(df_horse['日付'], errors='coerce').min()
+            _preh = _preh[pd.to_numeric(_preh['日付'], errors='coerce') < _loh]
+            df_horse = pd.concat([_preh, df_horse], ignore_index=True)
+            print(f'  [実験] 古い年代を前に追加(馬): {len(_preh):,}行')
     # 馬データにも全て.csv の追加行を補完
     if use_new and os.path.exists(file_odds2):
         df_zen_h = read_csv(file_odds2)
@@ -519,6 +532,32 @@ def main():
         print(f"オッズ・脚質マージ完了: {matched:,}件マッチ")
     else:
         print("オッズファイルが見つかりません")
+
+    # results_supplement の単勝オッズで補完（2026-12-07）。
+    # 上のオッズ供給元(master_all/recent_all.csv)は2026-05-03で更新が止まっており、それ以降の行は
+    # 単勝オッズがNaNになっていた。そのままだと shift で作る「N走前_単勝オッズ」「前走単勝オッズ」が
+    # 2026-06以降ほぼ全欠損になり、ダ短モデルの 1走前_単勝オッズ が機能しない。
+    _supp_odds_path = os.path.join(master_dir, 'results_supplement.csv')
+    if os.path.exists(_supp_odds_path):
+        try:
+            _so = read_csv(_supp_odds_path)
+            if {'日付', '馬名S', '単勝オッズ'}.issubset(_so.columns):
+                _so = _so[['日付', '馬名S', '単勝オッズ']].copy()
+                _so['日付'] = pd.to_numeric(_so['日付'], errors='coerce')
+                _so['単勝オッズ'] = pd.to_numeric(_so['単勝オッズ'], errors='coerce')
+                _so = (_so.dropna(subset=['単勝オッズ'])
+                          .drop_duplicates(subset=['日付', '馬名S'], keep='last')
+                          .rename(columns={'日付': '_日付_so', '単勝オッズ': '_odds_supp'}))
+                if '単勝オッズ' not in df.columns:
+                    df['単勝オッズ'] = np.nan
+                df['_日付_so'] = pd.to_numeric(df['日付'], errors='coerce')
+                _n_before = int(df['単勝オッズ'].notna().sum())
+                df = df.merge(_so, on=['_日付_so', '馬名S'], how='left')
+                df['単勝オッズ'] = pd.to_numeric(df['単勝オッズ'], errors='coerce').fillna(df['_odds_supp'])
+                df = df.drop(columns=['_日付_so', '_odds_supp'])
+                print(f"  単勝オッズをresults_supplementで補完: {int(df['単勝オッズ'].notna().sum()) - _n_before:,}件")
+        except Exception as _e:
+            print(f"  単勝オッズ補完スキップ: {_e}")
 
     # タイムCSVの追加列をマージ（Ave-3F, RPCI, 平均速度 など）
     if df_time is not None:
@@ -599,6 +638,35 @@ def main():
         df['単勝オッズ'] = pd.to_numeric(df['単勝オッズ'], errors='coerce')
     if '前走単勝オッズ' in df.columns:
         df['前走単勝オッズ'] = pd.to_numeric(df['前走単勝オッズ'], errors='coerce')
+
+    # 4.9. 年齢・性別の補完（2026-12-08）。 results_supplement由来の行(2026-05以降)は年齢・性別を持たず、
+    # 週ごとに欠損が増えていた(2026-05: 2.6% → 2026-11: 43%)。 馬は年齢=(その年-生まれ年)で変わらないので
+    # 「同じ馬の前後の既知の行」から補う。 性別は馬ごとに不変。 履歴が全く無い馬(デビュー戦)は欠損のまま。
+    if '年齢' in df.columns and '日付_num' in df.columns:
+        _yr = (df['日付_num'] // 10000 + 2000)
+        _age = pd.to_numeric(df['年齢'], errors='coerce')
+        _by = (_yr - _age)
+        _g = _by.groupby(df['馬名S'])
+        _by_f = _by.fillna(_g.ffill()).fillna(_g.bfill())
+        # 履歴が全く無い馬(2026-05以降にデビューした馬。 results_supplementに年齢が無い)は、初出走の年に3歳だったと仮定して
+        # 生まれ年を1頭につき1つ決める(行ごとに3歳とすると、年が替わった行で馬の同定キー「馬名+生まれ年」が食い違い、前走が辿れなくなる)。
+        # 2026-12-08 検証: 年齢が空欄のままだと能力・前走の特徴が作られず(nm_ability_data は年齢の無い行を落とす)、
+        # 2026-05〜11の1,705レースで勝ち馬NLLが +0.06 悪化(5月+0.002 → 11月+0.114)。 3歳仮定で試し版と同じ精度に戻る。
+        # 2026-12-08: fetch.py が JV-Link SE の馬齢[64:66]・性別[60]を取り込むようになり(12/6の467頭を出馬表と照合し100%一致)、
+        # supplementに年齢・性別が入る。 通常この仮定は働かない(2歳デビュー馬を3歳にずらすので、SEの年齢が無い古い行にだけ使う予備)。
+        _first_yr = _yr.groupby(df['馬名S']).transform('min')
+        _by_f = _by_f.fillna(_first_yr - 3)
+        _m_age = _age.isna() & _by_f.notna()
+        if _m_age.any():
+            df.loc[_m_age, '年齢'] = (_yr - _by_f)[_m_age]
+            print(f"  年齢を補完(同じ馬の既知の行 / 履歴なしは初出走年=3歳と仮定): {int(_m_age.sum()):,}行")
+    if '性別' in df.columns:
+        _gs = df['性別'].groupby(df['馬名S'])
+        _sx = df['性別'].fillna(_gs.ffill()).fillna(_gs.bfill())
+        _m_sx = df['性別'].isna() & _sx.notna()
+        if _m_sx.any():
+            df.loc[_m_sx, '性別'] = _sx[_m_sx]
+            print(f"  性別を同じ馬の既知の行から補完: {int(_m_sx.sum()):,}行")
 
     # 5. カテゴリ変数を数値化
     print("カテゴリ変数を数値化しています...")
@@ -854,6 +922,70 @@ def main():
         df['コース枠_r200_勝率']  = roll_kw['コース枠_r200_勝率'].fillna(df['コース枠_勝率'])
         df['コース枠_r200_複勝率'] = roll_kw['コース枠_r200_複勝率'].fillna(df['コース枠_複勝率'])
         df.drop(columns=['_waku_cat', 'コース枠_勝率', 'コース枠_複勝率'], inplace=True)
+
+    # 6.89b. コース×走路タイプ(スタート〜第1コーナー距離)×内外枠 勝率（ローリング200走）
+    # 6.89の「コース枠_r200_勝率」は距離帯を無視して集計しており（同じ会場・芝ダートなら
+    # 短距離も長距離も同じ扱い）、枠の有利不利は距離帯ごとに大きく変わるという実態を
+    # 捉えられていなかった（2026-09-13、統計検定でz=1.34相当と分かり弱いと判明）。
+    # 最初の1回目の修正案（距離を機械的に5分割＋枠を5分割）は逆に区分が細かすぎて
+    # 標本がスカスカになりz=0.25まで悪化した。
+    # そこで「距離の数値」ではなく「実際のコース形状（スタートから第1コーナーまでの
+    # 距離）」で走路タイプを分類する（同じ会場でも距離によって全く別物になりうる、
+    # 例: 阪神芝1600m外回りは約444mも直線があり枠の有利不利がほぼ無いのに対し、
+    # 阪神芝2000m内回りは325mしかなく先行・内枠が有利になりやすい）。
+    # 出典: JRA公式コース紹介・各種競馬メディアの実測値。゛(仮)゛は該当venue×距離の
+    # 実測値が見つからず、同会場の判明済み距離やコース設計の傾向から推定した値。
+    RUNUP_TABLE = {
+        ('中', 1600): '短', ('中', 1800): '短', ('中', 2000): '中',
+        ('阪', 1600): '長', ('阪', 1800): '長',  # 1800は(仮)大回りのため長いと推定
+        ('阪', 2000): '中',
+        ('東', 1600): '長', ('東', 1800): '短', ('東', 2000): '中',
+        ('京', 1600): '中', ('京', 1800): '中',  # 1800は(仮)
+        ('京', 2000): '中',
+        ('新', 1600): '長', ('新', 1800): '中',  # 1800は(仮)
+        ('新', 2000): '長',
+        ('中京', 1600): '短', ('中京', 1800): '短', ('中京', 2000): '短',  # 1800/2000は(仮)
+        ('小', 1600): '短', ('小', 1800): '短', ('小', 2000): '短',  # 1600/2000は(仮)
+        ('福', 1600): '中', ('福', 1800): '中', ('福', 2000): '中',  # 1600/2000は(仮)
+        ('札', 1600): '短', ('札', 1800): '短', ('札', 2000): '短',  # 1600/2000は(仮)
+        ('函', 1600): '短', ('函', 1800): '短', ('函', 2000): '短',  # 1600/2000は(仮)
+    }
+
+    def _runup_type(venue, dist_m):
+        base_venue = re.sub(r'[ABC]$', '', str(venue).strip())
+        try:
+            d = int(round(float(dist_m) / 100.0)) * 100
+        except Exception:
+            return None
+        return RUNUP_TABLE.get((base_venue, d))
+
+    if ('馬番' in df.columns and '今回_コース種別' in df.columns
+            and '今回_会場' in df.columns and '今回_距離_m' in df.columns
+            and '着順_num' in df.columns):
+        df['_runup'] = [
+            _runup_type(v, d) for v, d in zip(df['今回_会場'], df['今回_距離_m'])
+        ]
+        df['_コース走路'] = df['今回_コース種別'] + '_' + df['_runup'].fillna('不明')
+        _mb2 = pd.to_numeric(df['馬番'], errors='coerce')
+        # 枠カテゴリは元の3分割(内/中/外)のまま。走路タイプの追加だけで
+        # 区分を増やしすぎない（前回の失敗は距離×枠の両方を細分化して
+        # サンプルがスカスカになったため）。
+        df['_waku_cat3'] = _mb2.map(
+            lambda x: 0 if x <= 3 else 2 if x >= 14 else 1 if pd.notna(x) else np.nan
+        ).astype('Int64')
+        _ow3 = (df.loc[df['_stat_mask'], '着順_num'] == 1).mean()
+        _op3 = (df.loc[df['_stat_mask'], '着順_num'] <= 3).mean()
+        wakur_stats = df[df['_stat_mask']].groupby(['_コース走路', '_waku_cat3'])['着順_num'].agg(
+            コース走路枠_勝率  = lambda x: (x == 1).mean() if len(x) >= 20 else np.nan,
+            コース走路枠_複勝率 = lambda x: (x <= 3).mean() if len(x) >= 20 else np.nan,
+        ).reset_index()
+        df = df.merge(wakur_stats, on=['_コース走路', '_waku_cat3'], how='left')
+        df['コース走路枠_勝率']  = df['コース走路枠_勝率'].fillna(_ow3)
+        df['コース走路枠_複勝率'] = df['コース走路枠_複勝率'].fillna(_op3)
+        roll_kwr = calc_rolling_stats_combo(df, ['_コース走路', '_waku_cat3'], '日付_num', 200, 20, 'コース走路枠')
+        df['コース走路枠_r200_勝率']  = roll_kwr['コース走路枠_r200_勝率'].fillna(df['コース走路枠_勝率'])
+        df['コース走路枠_r200_複勝率'] = roll_kwr['コース走路枠_r200_複勝率'].fillna(df['コース走路枠_複勝率'])
+        df.drop(columns=['_runup', '_コース走路', '_waku_cat3', 'コース走路枠_勝率', 'コース走路枠_複勝率'], inplace=True)
 
     # 6.90. コース×前走脚質 勝率（ローリング200走）
     if '前走脚質_num' in df.columns and '今回_コース種別' in df.columns and '着順_num' in df.columns:

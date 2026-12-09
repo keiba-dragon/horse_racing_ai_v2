@@ -52,7 +52,12 @@ SE_POS_VERIFIED = {
     'horse_name':  (40, 58),   # 全角9文字 = 18バイト (SJIS)
     'chakujun':    (212, 214),
     'tan_odds':    (237, 241), # 4桁整数 ÷10 = 倍率
+    # 2026-12-08 実測確定: 12/6の467頭を出馬表(card)の性別・年齢と照合し一致率100%
+    # (年齢は出馬表に値のある282頭、性別は467頭全て)。 馬齢は数え年ではなく満年齢(2歳=02)。
+    'seibetsu':    (60, 61),   # 性別コード 1=牡 2=牝 3=セ
+    'nenrei':      (64, 66),   # 馬齢 2桁
 }
+SEX_CODE = {'1': '牡', '2': '牝', '3': 'セ'}
 
 # ★ 2026-05-19 --probe-race で実測して確認済み
 SE_POS_UNVERIFIED = {
@@ -64,10 +69,13 @@ SE_POS_UNVERIFIED = {
     'bataiju_diff':   (205, 209), # 馬体重変化 符号付4桁 (例: "+004") ★確認済
     'soha_time':      (216, 220), # 走破タイム JRA-VAN整数形式 (例: "1458"=1:45.8) ★確認済
     'last3f':         (268, 271), # 上り3F JRA-VAN整数形式 ÷10 = 秒 (例: "331"=33.1) ★確認済
-    'corner1':        (183, 184), # 1角通過順 1桁 ★要確認 (0=不明/不適用)
-    'corner2':        (184, 185), # 2角通過順 1桁 ★要確認
-    'corner3':        (185, 186), # 3角通過順 1桁 ★要確認
-    'corner4':        (210, 212), # 4角通過順 2桁 ★確認済（着順と一致多い）
+    # 通過順(各2桁, "00"=該当コーナー無し→空欄にする)。
+    # 2026-12-07 実測確定: 京都8R(11/28)の全馬をnetkeibaの通過順と照合し一致。
+    # 旧定義(corner4=(210,212))は「入線順位」を読んでおり、2025-05以降4角=着順になっていた。
+    'corner1':        (229, 231),
+    'corner2':        (231, 233),
+    'corner3':        (233, 235),
+    'corner4':        (235, 237),
 }
 
 # RA7 フィールド位置（確認済み）
@@ -81,7 +89,13 @@ RA_POS = {
     'shusso_tosu': (64, 66),   # 出走頭数
     'track_cd':    (566, 568), # トラックコード 2桁
     'distance':    (558, 562), # 距離 4桁
-    'baba_state':  (594, 596), # 馬場状態 (DataKubun=1/2のみ有効)
+    # 2026-12-08 修正: 旧 baba_state=(594,596) は別の項目を読んでおり、馬場状態が 0/10/50/70/80/90 の
+    # 数字になっていた(2026-05-09〜11-30の約2.7万行が壊れた原因)。 以下は JV-Link RA を 528レース
+    # (netkeiba照合 72レース + 全期間の不一致0確認)で実測確定した位置。
+    'kai':         (21, 23),   # 開催回 (例 "05")
+    'nichime':     (23, 25),   # 開催日目 (例 "01")
+    'baba_turf':   (749, 750), # 芝の馬場状態 1良 2稍重 3重 4不良 (0=該当なし)
+    'baba_dirt':   (750, 751), # ダートの馬場状態 同上
     # 2026-09-06: 実データ36レース(新馬/未勝利/1-3勝/OP/G2)をJV-Linkから直接取得し、
     # バイト単位で照合して実測確定した位置（公式仕様書の記載バイト数と実際のJVRead返却
     # バッファの間に約110バイトのズレがあったため、推測値ではなく全件一致するまで実測した）。
@@ -118,9 +132,9 @@ def compute_class_rank(jyoken_code: str, grade_code: str):
     return JYOKEN_TO_CLASS_RANK.get(j, float('nan'))
 
 CSV_FIELDS = [
-    '日付', '会場コード', '会場', 'レースNo', 'レース名', '距離', '芝ダ', '馬場状態',
+    '日付', '会場コード', '会場', 'レースNo', 'レース名', '距離', '芝ダ', '馬場状態', '開催回', '日目',
     '頭数', '馬番', '馬名', '着順', '単勝オッズ',
-    '斤量', '騎手名', '調教師', '馬体重', '馬体重変化',
+    '斤量', '騎手名', '調教師', '馬体重', '馬体重変化', '性別', '年齢',
     '走破タイム', '上り3F', '1角', '2角', '3角', '4角', 'クラス_rank_raw',
 ]
 
@@ -133,9 +147,12 @@ def track_to_surface(code_str):
         c = int(code_str.strip())
     except Exception:
         return ''
-    if c == 24 or (51 <= c <= 54): return 'ダ'
-    if c >= 55: return '障'
-    if 10 <= c <= 29: return '芝'
+    # 2026-12-08 修正: トラックコード 10-22=芝, 23-29=ダート, 51以上=障害。
+    # 旧版は 24 だけをダートとして他(23,25-29)を芝扱いし、障害(51-54)をダ扱いしていた
+    # (ダート戦の約19%が「芝」になっていた)。
+    if 10 <= c <= 22: return '芝'
+    if 23 <= c <= 29: return 'ダ'
+    if c >= 51: return '障'
     return ''
 
 
@@ -151,7 +168,10 @@ def parse_ra(rec):
         distance    = rec[p['distance'][0]:p['distance'][1]].strip()
         track_cd    = rec[p['track_cd'][0]:p['track_cd'][1]].strip()
         shusso      = rec[p['shusso_tosu'][0]:p['shusso_tosu'][1]].strip()
-        baba        = rec[p['baba_state'][0]:p['baba_state'][1]].strip()
+        kai         = rec[p['kai'][0]:p['kai'][1]].strip()
+        nichime     = rec[p['nichime'][0]:p['nichime'][1]].strip()
+        b_turf      = rec[p['baba_turf'][0]:p['baba_turf'][1]].strip()
+        b_dirt      = rec[p['baba_dirt'][0]:p['baba_dirt'][1]].strip()
         kyoso_meisho = rec[p['kyoso_meisho'][0]:p['kyoso_meisho'][1]].strip()
         grade_code  = rec[p['grade_code'][0]:p['grade_code'][1]].strip()
         jyoken_code = rec[p['jyoken_saiwakanen'][0]:p['jyoken_saiwakanen'][1]].strip()
@@ -160,8 +180,18 @@ def parse_ra(rec):
         if not kaisai_date.isdigit() or len(kaisai_date) != 8:
             return None
         surface = track_to_surface(track_cd)
+        # 障害は芝ダを空にし、レース名に「障害」を付けて(supplement側で目印にする)残す。
+        # 馬場は 芝側があれば芝、なければダート側。
+        _gm = {'1': '良', '2': '稍', '3': '重', '4': '不'}
+        if surface == '芝':
+            baba = _gm.get(b_turf, '')
+        elif surface == 'ダ':
+            baba = _gm.get(b_dirt, '')
+        else:
+            baba = _gm.get(b_turf if b_turf in _gm else b_dirt, '')
         if surface == '障':
-            return None  # 障害は除外
+            kyoso_meisho = '障害' + kyoso_meisho
+            surface = ''
 
         return {
             'kaisai_date': kaisai_date,
@@ -171,6 +201,8 @@ def parse_ra(rec):
             'surface':     surface,
             'shusso_tosu': shusso,
             'baba_state':  baba,
+            'kai':         kai,
+            'nichime':     nichime,
             'kyoso_meisho': kyoso_meisho,
             'class_rank':  class_rank,
         }
@@ -208,7 +240,11 @@ def parse_se(rec, include_unverified=True):
         if not kaisai_date.isdigit() or len(kaisai_date) != 8:
             return None
 
+        _sx = SEX_CODE.get(rec[p['seibetsu'][0]:p['seibetsu'][1]].strip(), '')
+        _ag = rec[p['nenrei'][0]:p['nenrei'][1]].strip()
         row = {
+            'seibetsu': _sx,
+            'nenrei': int(_ag) if _ag.isdigit() and int(_ag) > 0 else '',
             'kaisai_date': kaisai_date,
             'venue_cd':    venue_cd,
             'race_no':     race_no,
@@ -234,7 +270,9 @@ def parse_se(rec, include_unverified=True):
             row['soha_time']       = _safe_int_div(rec[pu['soha_time'][0]:pu['soha_time'][1]], 1)
             row['last3f']          = _safe_int_div(rec[pu['last3f'][0]:pu['last3f'][1]], 10)
             for c, k in [('corner1','1角'),('corner2','2角'),('corner3','3角'),('corner4','4角')]:
-                row[c] = _safe_strip(rec[pu[c][0]:pu[c][1]])
+                _v = _safe_strip(rec[pu[c][0]:pu[c][1]])
+                # "00"/空 = 通過順なし(短距離の1・2角等)。学習側(master)も欠損=NaNなので空欄にする
+                row[c] = int(_v) if _v.isdigit() and int(_v) > 0 else ''
 
         return row
     except Exception:
@@ -316,7 +354,7 @@ def probe_records(jv, n_se=3, n_ra=2, target_venue=None, target_race=None):
             print(f"\n{'='*70}")
             print(f"[RA #{ra_n+1}]  日付={data[11:19]}  会場={v}  レース={r}")
             print(f"  距離[558:562]={repr(data[558:562])}  コース[566:568]={repr(data[566:568])}")
-            print(f"  馬場状態[594:596]={repr(data[594:596])}")
+            print(f"  馬場状態 芝[749]={repr(data[749:750])} ダ[750]={repr(data[750:751])} 開催回[21:23]={repr(data[21:23])} 日目[23:25]={repr(data[23:25])}")
             print(f"{'='*70}")
             # RA: 550-600 range
             for i in range(550, min(610, ret), 10):
@@ -414,6 +452,8 @@ def fetch_range(jv, from_date, to_date, skip_dates=None, setup_mode=1):
                 '距離':        ra.get('distance', ''),
                 '芝ダ':        ra.get('surface', ''),
                 '馬場状態':    ra.get('baba_state', ''),
+                '開催回':      ra.get('kai', ''),
+                '日目':        ra.get('nichime', ''),
                 'クラス_rank_raw': ra.get('class_rank', ''),
                 '頭数':        '',  # 後でレースごとに集計
                 '馬番':        se['umaban'],
@@ -425,6 +465,8 @@ def fetch_range(jv, from_date, to_date, skip_dates=None, setup_mode=1):
                 '調教師':      se['chokyoshi_name'],
                 '馬体重':      se['bataiju'],
                 '馬体重変化':  se['bataiju_diff'],
+                '性別':        se['seibetsu'],
+                '年齢':        se['nenrei'],
                 '走破タイム':  se['soha_time'],
                 '上り3F':      se['last3f'],
                 '1角':         se['corner1'],
@@ -486,7 +528,8 @@ def main():
                     help='特定レースのSEを詳細表示 (例: 20260420 06 11)')
     args = ap.parse_args()
 
-    jv = wc.gencache.EnsureDispatch("JVDTLab.JVLink")
+    from jvlink_com import get_jvlink
+    jv = get_jvlink()
     rc = jv.JVInit("UNKNOWN")
     print(f"JVInit: {rc}")
     if rc != 0:

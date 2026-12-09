@@ -357,7 +357,21 @@ def convert_results():
         # results_supplement.csv の既存30列スキーマに無い列は落とす
         # （'レース名'はfetch.pyの出力に含まれるが supplement 側は保持しない列。
         #  残すと追記のたびに列数がずれてCSVが壊れる: 2026-09-06 発覚）
-        df = df.drop(columns=['レース名'], errors='ignore')
+        # 2026-12-08: 開催(回+場+日目。例 "2東5")を fetch.py の 開催回/日目 から作る。 supplementに開催が無いと
+        # 01_make_features が「会場コード_R」(例 "5_1")という合成キーを作り、会場別の基準が会場ごとにならなかった。
+        # 障害は fetch.py がレース名の先頭に「障害」を付けて返す → レース名は障害の行だけ supplement に残す(平地は従来どおり持たない)。
+        if {'開催回', '日目', '会場'}.issubset(df.columns):
+            _kai = pd.to_numeric(df['開催回'], errors='coerce')
+            _day = pd.to_numeric(df['日目'], errors='coerce')
+            _ok = _kai.notna() & _day.notna()
+            df['開催'] = None
+            df.loc[_ok, '開催'] = (_kai[_ok].astype(int).astype(str) + df.loc[_ok, '会場'].astype(str) + _day[_ok].astype(int).astype(str))
+        if 'レース名' in df.columns:
+            _hur = df['レース名'].astype(str).str.startswith('障害')
+            df['レース名'] = df['レース名'].where(_hur, None)
+        else:
+            df['レース名'] = None
+        df = df.drop(columns=['開催回', '日目'], errors='ignore')
 
         # 日付: YYYYMMDD → YYMMDD 整数
         df['日付'] = date_num
@@ -366,7 +380,7 @@ def convert_results():
         if '距離' in df.columns and '芝・ダ' in df.columns:
             _surf = df['芝・ダ'].astype(str).str.strip()
             _dist = df['距離'].astype(str).str.strip()
-            df['距離'] = _surf + _dist
+            df['距離'] = (_surf + _dist).where(_surf.isin(['芝', 'ダ']), None)   # 障害(芝ダ空)は距離も空
 
         # 走破タイム: fetch.pyがJRA-VAN整数形式で格納するため変換不要
         # (例: "1458" = 1:45.8 → そのまま使用)
