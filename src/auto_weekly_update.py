@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import notify
+import data_health
 
 UM_DATA_DIR    = r'C:\TFJV\UM_DATA'
 MASTER_HORSE   = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -284,6 +285,31 @@ def convert_overseas():
     return len(df_new)
 
 
+def _known_courses():
+    """履歴parquetから (会場コード, 芝ダ, 距離) の既知の組み合わせを作る。 無ければ None(コース照合は飛ばす)。"""
+    try:
+        if os.path.exists(PARQUET_PATH):
+            h = pd.read_parquet(PARQUET_PATH, columns=['日付_num', '今回_会場', '芝・ダ', '今回_距離_m'])
+            return data_health.known_courses(h)
+    except Exception as e:
+        print(f'  [健全性] コース照合の準備に失敗(照合なしで続行): {e}')
+    return None
+
+
+def _health_gate(df, label, features=False):
+    """data_health の結果を表示し、warnは通知、errorは UpdateFailure で止める。"""
+    problems = data_health.check_features(df) if features else data_health.check_results(df, _known_courses())
+    errs, warns = data_health.report(problems, label)
+    if warns:
+        notify.notify_discord('⚠️ 競馬AI データ健全性 警告\n' + data_health.format_for_notify(warns, label))
+    if errs:
+        if os.environ.get('KEIBA_SKIP_HEALTH') == '1':
+            print('  [健全性] KEIBA_SKIP_HEALTH=1 のため error を無視して続行')
+            return
+        raise UpdateFailure(f'データ健全性チェックで異常を検出したため {label} を取り込まず停止しました。\n'
+                            + data_health.format_for_notify(errs, label))
+
+
 def convert_results():
     """data/raw/results/YYYYMMDD.csv → results_supplement.csv に変換・追記。"""
     existing_max = 0
@@ -407,6 +433,10 @@ def convert_results():
 
     df_new = pd.concat(new_frames, ignore_index=True)
 
+    # データ健全性チェック(2026-12-10): 開催・馬場・芝ダ・年齢性別・通過順などが壊れた行は supplement に入れず止める。
+    # (2026-05〜11 に壊れた値が静かに入り続けた事故の再発防止。 意図して入れる場合だけ KEIBA_SKIP_HEALTH=1)
+    _health_gate(df_new, 'supplement新規行')
+
     # 単純追記(mode='a')だと、新規データにだけ存在する列（例: クラス簡易）が
     # 混ざった際に列数がずれてCSVが壊れる（2026-09-06発覚・修復済みの不具合と同種）。
     # 既存データを読み込んでpandasのconcatで列を正しく揃えてから全体を書き直す。
@@ -460,9 +490,12 @@ def rebuild_parquet():
     csv_path = os.path.join(BASE_DIR, 'data', 'processed', 'all_venues_features.csv')
     if os.path.exists(csv_path):
         import pandas as pd
+        _df_feat = pd.read_csv(csv_path, low_memory=False)
+        _health_gate(_df_feat, '特徴量(直近28日)', features=True)     # 異常なら parquet は置き換えない
         _backup_parquet_if_exists()
         print('  CSV → parquet 変換中...')
-        pd.read_csv(csv_path, low_memory=False).to_parquet(PARQUET_PATH, index=False)
+        _df_feat.to_parquet(PARQUET_PATH, index=False)
+        del _df_feat
         print('  parquet 更新完了')
     return True
 
