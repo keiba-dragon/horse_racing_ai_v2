@@ -178,6 +178,24 @@ def update_master_horse():
     return len(df_new)
 
 
+def update_horse_birth():
+    """JV-Link の競走馬マスタ(UM)から直近3週間に更新された馬の生年月日を取り、 horse_birth.csv に追記する(特徴「生後日数」用, 2026-12-10)。
+    失敗しても週次更新は続ける(その週に初出走の馬の生後日数が欠損になるだけ)。"""
+    try:
+        from datetime import timedelta
+        frm = (datetime.now() - timedelta(days=21)).strftime('%Y%m%d')
+        tmp = os.path.join(BASE_DIR, 'data', 'raw', 'misc', 'um_recent.csv')
+        r = subprocess.run([FETCH_PYTHON, os.path.join(BASE_DIR, 'src', 'nm_fetch_um.py'), frm, tmp], cwd=BASE_DIR)
+        if r.returncode != 0 or not os.path.exists(tmp):
+            print(f'  WARNING: UM取得に失敗(rc={r.returncode})。 horse_birth.csv は更新しません。')
+            return
+        r = subprocess.run([sys.executable, os.path.join(BASE_DIR, 'src', 'nm_build_horse_birth.py'), tmp], cwd=BASE_DIR)
+        if r.returncode != 0:
+            print(f'  WARNING: horse_birth.csv の更新に失敗(rc={r.returncode})。')
+    except Exception as e:
+        print(f'  WARNING: 生年月日の更新でエラー(続行): {e}')
+
+
 def run_fetch():
     """fetch.py --incremental を実行してdata/raw/results/に保存。
     戻り値: notify.STATUS_OK / STATUS_JVLINK_UNAVAILABLE / STATUS_ERROR
@@ -380,6 +398,10 @@ def convert_results():
             'レースNo':  'Ｒ',
             '騎手名':    '騎手',
         })
+        # 中京の表記を履歴(master 2013〜2026-03)に合わせて「名」に統一(2026-12-10)。 新規行だけ「中京」だと、会場名で引く特徴
+        # (コース_先行有利度・同会場成績・会場別の基準)が履歴とつながらず、中京の行だけ欠損・別会場扱いになっていた。
+        if '会場' in df.columns:
+            df['会場'] = df['会場'].replace({'中京': '名'})
         # results_supplement.csv の既存30列スキーマに無い列は落とす
         # （'レース名'はfetch.pyの出力に含まれるが supplement 側は保持しない列。
         #  残すと追記のたびに列数がずれてCSVが壊れる: 2026-09-06 発覚）
@@ -604,6 +626,10 @@ def main():
         # Step 2.5: master_horse 更新（新馬の種牡馬/母父馬を UM_DATA から追記）
         print('\n[2.5/4] master_horse 新馬追記...')
         update_master_horse()
+
+        # Step 2.6: 競走馬マスタ(UM)の生年月日を horse_birth.csv に追記（生後日数の特徴用）
+        print('\n[2.6/4] 生年月日(競走馬マスタ)を更新...')
+        update_horse_birth()
 
         # Step 3: parquet 再生成
         # n==0（新規データなし）でも、parquet自体が存在しない場合は再生成する

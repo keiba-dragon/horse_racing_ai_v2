@@ -494,6 +494,13 @@ def main():
             df_time = df_time.rename(columns={'馬名': '馬名S'})
         print(f"タイムデータ: {len(df_time):,}行")
 
+    # 中京の表記を履歴の「名」に統一(2026-12-10)。 出馬表由来の card_extra は「1中京1」、 supplement(旧)も「中京」で入っており、
+    # 履歴(2013〜2026-03)の「名」とつながらず、 中京の行だけ コース_先行有利度・同会場成績・会場別の基準 が欠損/別会場扱いになっていた。
+    for _vc in ['開催', '会場']:
+        if _vc in df_race.columns:
+            _vs = df_race[_vc]
+            df_race[_vc] = _vs.where(_vs.isna(), _vs.astype(str).str.replace('中京', '名', regex=False))
+
     # 2. マージ
     overlap = set(df_race.columns) & set(df_horse.columns) - {'日付', '馬名S'}
     df_horse = df_horse.drop(columns=list(overlap))
@@ -720,7 +727,7 @@ def main():
     ).fillna('不')
 
     # 今回_会場: supplementから合成した開催キーはextract_venueが機能しない → 会場列から補完
-    _KNOWN_VENUES = {'東', '中', '中京', '京', '阪', '新', '福', '函', '札', '小'}
+    _KNOWN_VENUES = {'東', '中', '中京', '名', '京', '阪', '新', '福', '函', '札', '小'}   # 履歴の中京は「名」。 2026-12-10 に新規行も「名」に統一(convert_results)
     if '今回_会場' in df.columns and '会場' in df.columns:
         _invalid_venue = ~df['今回_会場'].isin(_KNOWN_VENUES) & df['会場'].notna() & (df['会場'].astype(str) != '')
         if _invalid_venue.any():
@@ -1161,6 +1168,68 @@ def main():
             print(f"  overseas_supplement: {len(df_ov_trimmed):,}行を数珠繋ぎチェーンに追加")
         except Exception as _e:
             print(f"  overseas_supplement 読み込みスキップ: {_e}")
+
+    # 7.95. 過去走へ渡す列(間隔・前走着差タイム)を、シフトの前に作る(2026-12-10)
+    # 以前は 前走着差タイム の補完(8.5)と 間隔 の補完(8.6)がシフトより後だったため、results_supplement由来の行
+    # (master_horse の最終日より後。 2026-05〜)では 1走前_間隔・{n}走前_前走着差タイム・着差タイム_クラス補正_* が
+    # 週ごとに欠損していった(10〜11月で95〜97%欠損)。 ここで先に作っておけば、シフトで過去の行の値が正しく渡る。
+    if '日付_num' in df.columns:
+        _late = df['日付_num'] > _horse_max_date
+        if '間隔' in df.columns and _late.any():
+            _prev_d0 = df.groupby('馬名S')['日付_num'].shift(1)
+            _m0 = _late & df['間隔'].isna() & _prev_d0.notna()
+            if _m0.any():
+                def _d2ts(d):
+                    d = int(d); return pd.Timestamp(2000 + d // 10000, (d // 100) % 100, d % 100)
+                df.loc[_m0, '間隔'] = ((df.loc[_m0, '日付_num'].apply(_d2ts) - _prev_d0[_m0].apply(_d2ts)).dt.days / 7.0)
+                print(f"  間隔をシフト前に補完: {int(_m0.sum()):,}行")
+        if '前走着差タイム' in df.columns and '着差' in df.columns and _late.any():
+            _tmp0 = clean_time_diff(df['着差'])
+            _m1 = _late & df['前走着差タイム'].isna()
+            _fill0 = _tmp0.groupby(df['馬名S'], sort=False).shift(1)
+            df.loc[_m1, '前走着差タイム'] = _fill0[_m1]
+            print(f"  前走着差タイムをシフト前に補完: {int((_m1 & _fill0.notna()).sum()):,}行")
+
+    # 7.96. 手書き出し(TARGET)にしか無かった特徴を JV-Link の結果から作る(2026-12-10)
+    # 検証(nm_selfmade_eval / nm_manual_eval)で5区分とも小さく改善: 休み明け戦目 -0.0008、 上り3F順位率 -0.0014、 生後日数 -0.0025(2023-25のNLL差)。
+    # 今回の結果は使わない: 上り3F順位率・PCIは「過去走」の値(馬ごとにずらす)。 休み明け戦目・生後日数は出走前に分かる。
+    if {'日付_num', '馬名S', '開催', 'Ｒ'} <= set(df.columns):
+        _pos = np.lexsort((df['日付_num'].values, df['馬名S'].astype(str).values))
+        _s = df.iloc[_pos]
+        _nm = _s['馬名S'].astype(str).values
+        _dn = _s['日付_num'].astype(int).values
+        _t = pd.to_datetime(pd.DataFrame({'year': 2000 + _dn // 10000, 'month': (_dn // 100) % 100, 'day': _dn % 100}), errors='coerce')
+        _first = np.r_[True, _nm[1:] != _nm[:-1]]
+        _gap = _t.diff().dt.days.values
+        _brk = _first | ~(_gap < 68)          # 前走から68日以上(手書き出しの休み明けの最小が68日)で休み明け
+        _seg = np.cumsum(_brk)
+        _out = pd.DataFrame({'_nm': _nm, '_seg': _seg})
+        _res = {}
+        _res['休み明け戦目'] = (_out.groupby('_seg').cumcount() + 1).astype(float).values
+        _race = (_s['日付_num'].astype(int).astype(str) + _s['開催'].astype(str) + _s['Ｒ'].astype(str)).values
+        _l3 = pd.to_numeric(_s['上り3F'], errors='coerce').where(lambda x: (x > 0) & (x < 99)).reset_index(drop=True)
+        _n = pd.to_numeric(_s['頭数'], errors='coerce').replace(0, np.nan).reset_index(drop=True)
+        _rk = _l3.groupby(_race).rank(method='min') / _n
+        _pci = pd.to_numeric(_s['PCI'], errors='coerce').reset_index(drop=True)
+        for _c, _nmn in [(_rk, '上り3F順位率'), (_pci, 'PCI')]:
+            _sh = [_c.groupby(_nm).shift(i) for i in (1, 2, 3)]
+            if _nmn == '上り3F順位率':
+                _res['1走前_上り3F順位率'] = _sh[0].values
+            _res['近3走_' + _nmn] = pd.concat(_sh, axis=1).mean(axis=1).values
+        # 生後日数: 競走馬マスタ(JV-Link UM)の生年月日 horse_birth.csv(nm_fetch_um.py / 週次更新で追記)
+        _bf = os.path.join(master_dir, 'horse_birth.csv')
+        if os.path.exists(_bf):
+            _hb = pd.read_csv(_bf, dtype=str)
+            _hb['bd'] = pd.to_datetime(_hb['生年月日'], format='%Y%m%d', errors='coerce')
+            _bmap = _hb.dropna(subset=['bd']).drop_duplicates('馬名S', keep='last').set_index('馬名S')['bd']
+            _bd = pd.Series(_nm).map(_bmap)
+            _gd = (_t.reset_index(drop=True) - _bd.reset_index(drop=True)).dt.days.astype(float)
+            _res["生後日数"] = _gd.where(_gd >= 500).values   # 同名の別の馬を当てた場合(出走前の日数が500日未満)は欠損
+        for _k, _v in _res.items():
+            _arr = np.full(len(df), np.nan)
+            _arr[_pos] = _v
+            df[_k] = _arr
+        print(f"  追加特徴: {', '.join(_res)} (生後日数の非空 {df['生後日数'].notna().mean():.1%})" if '生後日数' in df.columns else f"  追加特徴: {', '.join(_res)} (horse_birth.csv なし)")
 
     # 8. 過去10走のシフト生成
     print("過去10走の履歴データを生成しています...")

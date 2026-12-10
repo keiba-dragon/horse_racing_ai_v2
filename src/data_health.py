@@ -16,7 +16,8 @@ import numpy as np
 import pandas as pd
 
 ERR, WARN = 'ERROR', 'WARN'
-KAI_RE = re.compile(r'^\d+(札|函|福|新|東|中京|中|京|阪|小)\d+$')     # 例 2東5 / 4中京1
+# 履歴の中京は「名」(2013〜2026-03)。 新しい行が「中京」だと会場名で引く特徴が履歴とつながらないので NG にする。 [A-C] は京A・名B などのコース区分。
+KAI_RE = re.compile(r'^\d+(札|函|福|新|東|中|名|京|阪|小)[A-C]?\d+$')     # 例 2東5 / 4名1 / 3京A2
 BABA_OK = {'良', '稍', '重', '不'}
 SEX_OK = {'牡', '牝', 'セ'}
 
