@@ -1477,12 +1477,17 @@ function toggleDetail(id) {{
 def _update_newspaper_index(out_dir: str):
     """docs/ 内の newspaper_*.html をスキャンして newspapers.html を再生成"""
     import glob as _glob
+    import model_timeline as _mt
     files = sorted(_glob.glob(os.path.join(out_dir, 'newspaper_????????.html')), reverse=True)
+    # 2026-12-22: 12/19以降は新モデル(V13・見立てカード)の newspaper_v13_YYYYMMDD.html を一覧の本体にする(同じ日の旧ファイルは一覧から外す。ファイルは残る)
+    v13 = {os.path.basename(f)[len('newspaper_v13_'):-len('.html')]: os.path.basename(f)
+           for f in _glob.glob(os.path.join(out_dir, 'newspaper_v13_????????.html'))}
+    entries = [(os.path.basename(fp)[len('newspaper_'):-len('.html')], os.path.basename(fp)) for fp in files]
+    entries = [(ds, fn) for ds, fn in entries if ds < _mt.V13_FROM] + sorted(v13.items())
+    entries.sort(key=lambda t: t[0], reverse=True)
 
     rows = []
-    for fp in files:
-        fname = os.path.basename(fp)
-        ds = fname[len('newspaper_'):-len('.html')]  # e.g. 20260620
+    for ds, fname in entries:
         try:
             dt = pd.Timestamp(ds)
             label = dt.strftime('%Y年%-m月%-d日') if os.name != 'nt' else dt.strftime('%Y年%#m月%#d日')
@@ -1492,7 +1497,6 @@ def _update_newspaper_index(out_dir: str):
             label = ds
         rows.append((ds, label, fname))
 
-    import model_timeline as _mt
     _fc = _mt.first_commit_dates(BASE_DIR)
 
     def _chips(ds, fname):
@@ -1577,7 +1581,12 @@ def _push_newspaper_to_github(out_path: str, out_dir: str, fname_date: str):
     """
     idx_path = os.path.join(out_dir, 'newspapers.html')
     try:
+        import model_timeline as _mt
         rel_paths = [os.path.relpath(out_path, BASE_DIR), os.path.relpath(idx_path, BASE_DIR)]
+        if fname_date >= _mt.V13_FROM:
+            # V2の新聞は裏側だけ: PCには作る(台帳・成績集計が読む)が、公開はしない(2026-12-22)
+            rel_paths = rel_paths[1:]
+            print(f'V2の新聞({fname_date})は裏側の記録用: PCに保存のみ、公開しない')
         ledger_path = os.path.join(BASE_DIR, 'data', 'processed', 'pick_ledger.csv')
         subprocess.run(['git', 'add', *rel_paths], cwd=BASE_DIR, check=True,
                         capture_output=True, text=True)
@@ -1594,7 +1603,7 @@ def _push_newspaper_to_github(out_path: str, out_dir: str, fname_date: str):
         push = subprocess.run(['git', 'push', 'origin', 'main'], cwd=BASE_DIR,
                                capture_output=True, text=True)
         if push.returncode == 0:
-            print(f'GitHub Pages反映: newspaper_{fname_date}.html + newspapers.html をpush済み')
+            print('GitHub Pages反映: ' + ' + '.join(rel_paths) + ' をpush済み')
         else:
             print(f'[WARN] GitHub push失敗（後で手動push要）: {push.stderr.strip()[:300]}')
     except subprocess.CalledProcessError as e:

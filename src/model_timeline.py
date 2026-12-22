@@ -7,23 +7,29 @@ model_timeline.py - 新聞一覧(newspapers.html)に出す「モデル・印ル�
 import os
 import subprocess
 
+# この日の分から、公開の新聞は V13(newspaper_v13_YYYYMMDD.html)。 V2(newspaper_YYYYMMDD.html)は裏で作り続けるが公開しない
+V13_FROM = '20261219'
+
 # (開始日 YYYYMMDD, 区分, 内容)
 ERAS = [
     ('20260613', 'モデル', '新聞を的中率モデル(旧accuracy_model)に切替（6/14に一本化）'),
     ('20260621', '買い目', '買い目を「的中率モデル×ROIモデルの両方が1位の馬」だけに絞る'),
     ('20260623', '印ルール', 'z-score印(◎○▲)を導入。買い目=◎○（オッズ不使用）'),
-    ('20260815', 'モデル', 'hitrate_model の特徴量を拡張（8/15版・現行モデル）'),
+    ('20260815', 'モデル', 'hitrate_model の特徴量を拡張（8/15版。 12/18分まで）'),
     ('20260905', '参考表示', 'Gemini参考評価を表示開始（買い目には未反映）'),
     ('20261021', '記録', '新聞の最後に使用モデルの版(ハッシュ)を表示・予想ごとに記録開始'),
     ('20261105', '印ルール', '買い目に▲も追加（買い目=◎○▲、オッズ不使用）。11/7・11/8の2日で崩れた'),
-    ('20261109', '印ルール', '買い目を◎○に戻す。▲は買い目外だが、芝中の▲だけ「注目」表示で追跡（オッズ不使用）← 現行の印ルール'),
+    ('20261109', '印ルール', '買い目を◎○に戻す。▲は買い目外だが、芝中の▲だけ「注目」表示で追跡（オッズ不使用）← 12/18分までの印ルール'),
     ('20261116', '記録', '予想台帳(pick_ledger)を開始。レース前の予想だけで成績を数える。日曜分は枠順確定後(土曜夕方)に作る（それ以前の金曜夜版は偽の馬番で作られていた）'),
+    ('20261219', 'モデル', '新聞を新モデル(V13・見立てカード)に切替。 勝率・評価・◎○▲はオッズを使わないモデルだけで出す。旧モデル(V2)は比較用に非公開で継続'),
 ]
 BACKFILL_NOTE = ('2026年1〜7月の新聞は、7/29にまとめて作り直したもの（その時点のモデルで再生成）。'
                  '当時レースの前に出した予想そのものではない。')
 
 
 def model_label(ds):
+    if ds >= V13_FROM:
+        return 'V13'
     if ds >= '20260815':
         return '8/15版'
     if ds >= '20260613':
@@ -32,6 +38,8 @@ def model_label(ds):
 
 
 def rule_label(ds):
+    if ds >= V13_FROM:
+        return '見立てカード'
     return 'z印' if ds >= '20260623' else ('旧ルール' if ds >= '20260613' else '旧方式')
 
 
@@ -40,7 +48,7 @@ def first_commit_dates(base_dir):
     try:
         out = subprocess.run(
             ['git', 'log', '--diff-filter=A', '--name-only', '--format=COMMIT:%ad',
-             '--date=format:%Y%m%d', '--', 'docs/newspaper_????????.html'],
+             '--date=format:%Y%m%d', '--', 'docs/newspaper_????????.html', 'docs/newspaper_v13_????????.html'],
             cwd=base_dir, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout
     except Exception:
         return {}
@@ -67,7 +75,7 @@ def timeline_html():
         f'<tr><td>{d[4:6].lstrip("0")}/{d[6:].lstrip("0")}〜</td><td>{k}</td><td>{t}</td></tr>'
         for d, k, t in ERAS)
     return (
-        '<div class="tl"><h2>モデル・印ルールの切替履歴</h2>'
+        '<div class="tl"><h2>モデル・印ルールの切替履歴</h2><p class="note" style="margin:0 0 8px">この新聞は、作り方を変えながら続けています。何をいつ変えたかの記録です。</p>'
         f'<table>{rows}</table>'
         f'<p class="note">{BACKFILL_NOTE}</p>'
         '<p class="note">「当日公開」＝その日のうちにGitHubへ載せた新聞、「後日公開」＝日をまたいで載せた新聞'

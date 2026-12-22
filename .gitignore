@@ -56,3 +56,8 @@ config/gemini_config.json
 # OS
 Thumbs.db
 .DS_Store
+
+# V2の新聞(12/21以降)は裏側の記録用。 PCには残すが公開しない
+docs/newspaper_2026122[1-9].html
+docs/newspaper_2026123?.html
+docs/newspaper_202[7-9]????.html
