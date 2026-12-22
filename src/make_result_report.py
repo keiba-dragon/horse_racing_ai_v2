@@ -335,10 +335,10 @@ def update_report_index(out_dir: str):
             a[2] += n * roi / 100
         months.setdefault(ds[:6], []).append(f'<li><a href="{bn}"><b>{lab(ds)}</b><span>{info}</span></a></li>')
     v2 = ''
-    for k, (ym, items) in enumerate(months.items()):
+    for ym, items in months.items():   # 月の中身は最初は閉じておく(2026-12-22 ユーザー方針: 詳細は基本たたむ)
         h, n, r = tot.get(ym, (0, 0, 0))
         s = f'{h}/{n}的中（{h / n * 100:.0f}%）・回収{r / n * 100:.0f}%' if n else ''
-        v2 += (f'<details{" open" if k == 0 else ""}><summary><b>{ym[:4]}年{int(ym[4:])}月</b><span>{s}</span></summary>'
+        v2 += (f'<details><summary><b>{ym[:4]}年{int(ym[4:])}月</b><span>{s}</span></summary>'
                f'<ul>{"".join(items)}</ul></details>\n')
 
     html = f'''<!DOCTYPE html>
@@ -362,7 +362,11 @@ def update_report_index(out_dir: str):
   li a span,summary span{{font-size:13px;color:#5b6275;text-align:right;font-variant-numeric:tabular-nums}}
   .big{{background:#3948b5;color:#fff;flex-direction:column;align-items:flex-start;gap:0;padding:12px 16px}}
   .big b{{font-size:17px}} .big span{{font-size:13px;opacity:.92}}
-  summary{{cursor:pointer;background:#e4e8f6;box-shadow:none}}
+  summary{{cursor:pointer;background:#e4e8f6;box-shadow:none;list-style:none;touch-action:manipulation}}
+  summary::-webkit-details-marker{{display:none}}
+  summary span{{flex:1 1 auto}}
+  summary::after{{content:'';flex:0 0 auto;width:8px;height:8px;border-right:2px solid #5b6275;border-bottom:2px solid #5b6275;transform:translateY(-2px) rotate(45deg)}}
+  details[open]>summary::after{{transform:translateY(2px) rotate(225deg)}}
   details ul{{padding-left:10px}}
 </style>
 </head>

@@ -81,10 +81,12 @@ def timeline_html():
         f'<tr><td>{d[4:6].lstrip("0")}/{d[6:].lstrip("0")}〜</td><td>{k}</td><td>{t}</td></tr>'
         for d, k, t in ERAS)
     return (
-        '<div class="tl"><h2>モデル・印ルールの切替履歴</h2><p class="note" style="margin:0 0 8px">この新聞は、作り方を変えながら続けています。何をいつ変えたかの記録です。</p>'
+        # 詳細は最初は閉じておく(2026-12-22 ユーザー方針)。 見出しに今の版だけ出す
+        f'<details class="tl"><summary><b>モデル・印ルールの切替履歴</b><span>今は{model_label(ERAS[-1][0])}（{int(ERAS[-1][0][4:6])}/{int(ERAS[-1][0][6:])}〜）</span></summary>'
+        '<div class="in"><p class="note" style="margin:0 0 8px">この新聞は、作り方を変えながら続けています。何をいつ変えたかの記録です。</p>'
         f'<table>{rows}</table>'
         f'<p class="note">{BACKFILL_NOTE}</p>'
         '<p class="note">「当日公開」＝その日のうちにGitHubへ載せた新聞、「後日公開」＝日をまたいで載せた新聞'
         '（後日作成・作り直しの可能性が高い）。9/12より前は手動で公開していたため、公開日と作成日は一致しないことがある。'
         '「当日作成」＝予想はその日に作り、ページだけ後日載せた新聞（12/19・12/20）。'
-        '成績を集計するときは、レース前に公開された版だけを使う。</p></div>')
+        '成績を集計するときは、レース前に公開された版だけを使う。</p></div></details>')
