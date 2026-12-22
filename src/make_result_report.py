@@ -10,11 +10,57 @@ usage:
   - newspaper_YYYYMMDD.html を解析して AI1位馬の的中・回収を集計
   - docs/report_YYYYMMDD.html として保存
   - docs/reports.html インデックスを更新
+  - 着順・オッズは、確定成績(all_venues_features.parquet)にその日があればそちらを優先する
+    (2026-12-22: 8/16・8/23・8/30の新聞は別の馬の着順が付いていた。15時台に作ったレポートは最終レースまで入っていなかった)
+
+    python src/make_result_report.py --rebuild    # 2026年の旧モデル(V2)のレポートと一覧を全部作り直す
 """
 import sys, os, re
 from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+VENUE_NAME = {'札': '札幌', '函': '函館', '福': '福島', '新': '新潟', '東': '東京', '中': '中山', '名': '中京', '京': '京都', '阪': '阪神', '小': '小倉'}
+_FINAL = None
+
+
+def final_results(date_str: str) -> dict:
+    """確定成績 {馬名: (着順_num, 単勝オッズ)}。データにその日がなければ空。"""
+    global _FINAL
+    if _FINAL is None:
+        try:
+            import pandas as pd
+            d = pd.read_parquet(os.path.join(BASE_DIR, 'data', 'processed', 'all_venues_features.parquet'),
+                                columns=['日付', '馬名S', '着順_num', '単勝オッズ'])
+            _FINAL = d[d['日付'] >= 260101]
+        except Exception as e:
+            print(f'[WARN] 確定成績を読めないため、新聞の着順を使います: {e}')
+            _FINAL = {}
+    if len(_FINAL) == 0:
+        return {}
+    d = _FINAL[_FINAL['日付'] == int(date_str[2:])]
+    if not (d['着順_num'] > 0).any():
+        return {}
+    return {h: (r, o) for h, r, o in zip(d['馬名S'], d['着順_num'], d['単勝オッズ'])}
+
+
+def apply_final(date_str: str, picks: list) -> list:
+    """確定成績で着順・オッズを上書きする。取消・除外は集計から外し、競走中止は負けとして数える。"""
+    fin = final_results(date_str)
+    for p in picks:
+        if p['horse'] not in fin:
+            continue
+        r, o = fin[p['horse']]
+        if r > 0:
+            p['jyuni'] = int(r)
+            if o > 0:
+                p['odds'] = float(o)
+        elif r == 0 and o > 0:
+            p['jyuni'], p['note'] = 99, '中止'
+        else:
+            p['jyuni'], p['note'] = None, '取消・除外'
+    return picks
 
 
 def parse_newspaper(date_str: str):
@@ -42,6 +88,11 @@ def parse_newspaper(date_str: str):
             # 別パターン: h2/h3 heading
             race_m = re.search(r'<h[23][^>]*>(.*?)</h[23]>', sec, re.DOTALL)
         race_name = re.sub(r'<[^>]+>', '', race_m.group(1)).strip() if race_m else ''
+        vm = re.search(r'class="race-venue"[^>]*>([^<]+)<', sec)
+        rm = re.search(r'class="race-rnum"[^>]*>([^<]+)<', sec)
+        if vm and rm:
+            v = vm.group(1).strip().lstrip('0123456789')
+            race_name = VENUE_NAME.get(v[:1], v) + rm.group(1).strip()
 
         # AI1位馬の行（印により row-r1 / row-buy / row-maru に分かれる）
         r1_rows = re.findall(
@@ -64,7 +115,7 @@ def parse_newspaper(date_str: str):
                 continue
 
             horse = re.sub(r'\s+\d+\([+-]?\d+\).*', '', horse_raw)
-            horse = re.sub(r'^\d+\.', '', horse).strip()
+            horse = re.sub(r'^\d+\.', '', horse).replace('▾', '').strip()
             try:
                 odds = float(odds_s)
             except Exception:
@@ -75,7 +126,7 @@ def parse_newspaper(date_str: str):
                 'race': race_name, 'horse': horse, 'jockey': jockey,
                 'odds': odds, 'mark': mark, 'jyuni': jyuni,
             })
-    return picks
+    return apply_final(date_str, picks)
 
 
 def build_html(date_str: str, picks: list) -> str:
@@ -127,9 +178,12 @@ def build_html(date_str: str, picks: list) -> str:
     rows_html = ''
     for p in picks:
         if p['jyuni'] is None:
-            result_mark = '<span style="color:#888">未確定</span>'
+            result_mark = f'<span style="color:#888">{p.get("note", "未確定")}</span>'
             bg   = ''
             j_td = '<td style="color:#888">—</td>'
+        elif p.get('note') == '中止':
+            result_mark, bg = '中止', ''
+            j_td = '<td style="color:#555">—</td>'
         elif p['jyuni'] == 1:
             result_mark = '◎ <b>的中！</b>'
             bg   = ' style="background:#fff9e6"'
@@ -142,12 +196,12 @@ def build_html(date_str: str, picks: list) -> str:
         mk = p.get('mark', '-')
         mk_col = MARK_COLOR.get(mk, '#aaa')
 
-        race_short = re.sub(r'^.*?(\d+R)', r'\1', p['race']) if p['race'] else '—'
+        race_short = p['race'] or '—'
         rows_html += f'''
         <tr{bg}>
           <td style="color:#555;font-size:13px">{race_short}</td>
           <td style="font-weight:bold">{p["horse"]}</td>
-          <td style="color:#555;font-size:13px">{p["jockey"]}</td>
+          <td style="color:#555;font-size:13px">{p["jockey"] if p["jockey"] != "nan" else "—"}</td>
           <td style="text-align:right">{p["odds"]:.1f}倍</td>
           <td style="text-align:center;color:{mk_col};font-weight:bold;font-size:15px">{mk}</td>
           {j_td}
@@ -186,13 +240,13 @@ def build_html(date_str: str, picks: list) -> str:
 <body>
 <div class="card">
   <div class="nav">
-    <a href="index.html">← トップ</a>
+    <a href="portal.html">← ポータル</a>
     <a href="newspapers.html">予想新聞一覧</a>
     <a href="reports.html">結果レポート一覧</a>
     <a href="newspaper_{date_str}.html">📰 {ymd} 新聞</a>
   </div>
   <h1>予想結果レポート — {ymd}</h1>
-  <div class="subtitle">AI1位指名馬（的中率最大化モデル）の単勝成績</div>
+  <div class="subtitle">旧モデル(V2・的中率最大化モデル)のAI1位指名馬の単勝成績</div>
 
   <div class="summary">
     <div class="stat">
@@ -236,16 +290,56 @@ def build_html(date_str: str, picks: list) -> str:
 </html>'''
 
 
+def _meta(path, name):
+    with open(path, encoding='utf-8') as f:
+        m = re.search(rf'<meta name="{name}" content="([^"]*)"', f.read(6000))
+    return m.group(1) if m else ''
+
+
 def update_report_index(out_dir: str):
-    """docs/reports.html を再生成（新しい順）。"""
+    """docs/reports.html を再生成（新しい順）。
+    12/19以降は新モデル(V13)の result_v13_YYYYMMDD.html、それより前は旧モデル(V2)の report_YYYYMMDD.html を載せる。"""
     import glob
-    files = sorted(glob.glob(os.path.join(out_dir, 'report_????????.html')), reverse=True)
-    rows = ''
-    for f in files:
+    from model_timeline import V13_FROM
+    wd = '月火水木金土日'
+
+    def lab(ds):
+        d = datetime.strptime(ds, '%Y%m%d')
+        return f'{d.month}/{d.day}({wd[d.weekday()]})'
+
+    v13 = ''
+    for f in sorted(glob.glob(os.path.join(out_dir, 'result_v13_????????.html')), reverse=True):
+        bn = os.path.basename(f)
+        ds = bn[len('result_v13_'):-len('.html')]
+        v13 += (f'<li><a href="{bn}"><b>{lab(ds)}</b><span>{_meta(f, "v13-summary")}</span></a></li>\n')
+    total = os.path.join(out_dir, 'result_v13.html')
+    v13_top = (f'<a class="big" href="result_v13.html"><b>通算ダッシュボード</b><span>{_meta(total, "v13-summary")}</span></a>'
+               if os.path.exists(total) else '')
+
+    months, tot = {}, {}
+    for f in sorted(glob.glob(os.path.join(out_dir, 'report_????????.html')), reverse=True):
         bn = os.path.basename(f)
         ds = bn.replace('report_', '').replace('.html', '')
-        label = f'{ds[:4]}/{ds[4:6]}/{ds[6:]}'
-        rows += f'<li><a href="{bn}">📊 {label}</a></li>\n'
+        if not ds.isdigit() or ds >= V13_FROM:
+            continue
+        with open(f, encoding='utf-8') as fh:
+            t = re.sub(r'[\s|]+', '|', re.sub(r'<[^>]+>', '|', fh.read()))
+        m = re.search(r'確定R\|(\d+)\|/\|(\d+)\|単勝回収率\|([+\-\d.]+)%', t)
+        info = ''
+        if m:
+            h, n, roi = int(m.group(1)), int(m.group(2)), 100 + float(m.group(3))
+            info = f'{h}/{n}的中・回収{roi:.0f}%'
+            a = tot.setdefault(ds[:6], [0, 0, 0.0])
+            a[0] += h
+            a[1] += n
+            a[2] += n * roi / 100
+        months.setdefault(ds[:6], []).append(f'<li><a href="{bn}"><b>{lab(ds)}</b><span>{info}</span></a></li>')
+    v2 = ''
+    for k, (ym, items) in enumerate(months.items()):
+        h, n, r = tot.get(ym, (0, 0, 0))
+        s = f'{h}/{n}的中（{h / n * 100:.0f}%）・回収{r / n * 100:.0f}%' if n else ''
+        v2 += (f'<details{" open" if k == 0 else ""}><summary><b>{ym[:4]}年{int(ym[4:])}月</b><span>{s}</span></summary>'
+               f'<ul>{"".join(items)}</ul></details>\n')
 
     html = f'''<!DOCTYPE html>
 <html lang="ja">
@@ -254,22 +348,35 @@ def update_report_index(out_dir: str):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>予想結果レポート一覧</title>
 <style>
-  body{{font-family:sans-serif;background:#f5f5f5;padding:20px}}
-  .card{{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1);
-         max-width:480px;margin:0 auto;padding:20px 24px}}
-  h1{{font-size:18px;margin:0 0 16px}}
+  *{{box-sizing:border-box}}
+  body{{font-family:system-ui,'Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif;background:#f4f6f9;color:#1a1a2e;margin:0;padding:16px;line-height:1.6}}
+  .w{{max-width:600px;margin:0 auto}}
+  nav{{font-size:14px;margin-bottom:12px;display:flex;gap:16px;flex-wrap:wrap}}
+  nav a{{color:#3948b5;text-decoration:none;padding:6px 0}}
+  h1{{font-size:21px;margin:0 0 4px}}
+  h2{{font-size:17px;margin:26px 0 4px}}
+  p{{font-size:13px;color:#5b6275;margin:0 0 10px}}
   ul{{list-style:none;padding:0;margin:0}}
-  li{{border-bottom:1px solid #eee;padding:10px 0}}
-  a{{color:#1a7a9a;text-decoration:none;font-size:15px}}
-  .nav{{font-size:13px;margin-bottom:14px}}
-  .nav a{{color:#888;text-decoration:none}}
+  li a,.big,summary{{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:8px 16px;
+      background:#fff;border-radius:10px;margin-bottom:8px;color:#1a1a2e;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.08)}}
+  li a span,summary span{{font-size:13px;color:#5b6275;text-align:right;font-variant-numeric:tabular-nums}}
+  .big{{background:#3948b5;color:#fff;flex-direction:column;align-items:flex-start;gap:0;padding:12px 16px}}
+  .big b{{font-size:17px}} .big span{{font-size:13px;opacity:.92}}
+  summary{{cursor:pointer;background:#e4e8f6;box-shadow:none}}
+  details ul{{padding-left:10px}}
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="nav"><a href="index.html">← トップ</a> | <a href="newspapers.html">予想新聞</a></div>
-  <h1>📊 予想結果レポート一覧</h1>
-  <ul>{rows}</ul>
+<div class="w">
+  <nav><a href="portal.html">← ポータル</a><a href="newspapers.html">予想新聞</a><a href="index.html">モデルレポート</a></nav>
+  <h1>予想結果レポート</h1>
+  <h2>新モデル V13（12/19〜）</h2>
+  <p>本命(評価1位)の成績と、予想の勝率が当たっていたか。日を選ぶとその日のくわしい結果へ。</p>
+  {v13_top}
+  <ul>{v13}</ul>
+  <h2>旧モデル V2（〜12/18）</h2>
+  <p>AI1位指名馬の単勝を100円ずつ買った場合。回収は確定オッズで計算（100%で元が取れる）。2026年1〜7月は後から作り直した新聞の集計です。</p>
+  {v2}
 </div>
 </body>
 </html>'''
@@ -280,7 +387,31 @@ def update_report_index(out_dir: str):
     print(f'結果インデックス更新: {out}')
 
 
+def rebuild_all():
+    """2026年の旧モデルのレポートを、確定成績で全部作り直す。"""
+    import glob
+    from model_timeline import V13_FROM
+    out_dir = os.path.join(BASE_DIR, 'docs')
+    for f in sorted(glob.glob(os.path.join(out_dir, 'newspaper_2026????.html'))):
+        ds = os.path.basename(f)[len('newspaper_'):-len('.html')]
+        if ds >= V13_FROM:
+            continue
+        picks = parse_newspaper(ds)
+        if not picks:
+            print(f'[WARN] {ds}: AI1位の行がありません')
+            continue
+        left = [p['horse'] for p in picks if p['jyuni'] is None and 'note' not in p]
+        with open(os.path.join(out_dir, f'report_{ds}.html'), 'w', encoding='utf-8') as fh:
+            fh.write(build_html(ds, picks))
+        if left:
+            print(f'[WARN] {ds}: 着順が付かない {left}')
+    update_report_index(out_dir)
+
+
 def main():
+    if '--rebuild' in sys.argv:
+        rebuild_all()
+        return
     if len(sys.argv) > 1:
         date_str = sys.argv[1]
     else:

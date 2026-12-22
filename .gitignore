@@ -61,3 +61,9 @@ Thumbs.db
 docs/newspaper_2026122[1-9].html
 docs/newspaper_2026123?.html
 docs/newspaper_202[7-9]????.html
+
+# V2の結果レポート(12/19以降)も裏側の記録用。 公開の結果は result_v13_*.html
+docs/report_20261219.html
+docs/report_2026122?.html
+docs/report_2026123?.html
+docs/report_202[7-9]????.html
