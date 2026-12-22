@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>競馬ポータル</title>
+<style>
+  :root { --bg:#f4f6f9; --text:#212121; --muted:#757575; --navy:#1a1a2e; --blue:#1565c0; --line:#e3e6ec; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Segoe UI','Noto Sans JP',sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  header { background:var(--navy); color:#fff; padding:14px 18px; font-weight:700; font-size:1.05rem; }
+  .wrap { max-width:900px; margin:0 auto; padding:18px 14px 40px; }
+  h2 { font-size:.9rem; color:var(--muted); margin:22px 0 8px; letter-spacing:.03em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+  a { display:block; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:8px;
+      text-decoration:none; color:var(--navy); font-weight:600; font-size:.93rem; }
+  a:hover { background:#eef2ff; border-color:#c5cae9; }
+  a small { display:block; font-weight:400; color:var(--muted); font-size:.74rem; margin-top:2px; }
+  a.mine { background:var(--blue); border-color:var(--blue); color:#fff; }
+  a.mine small { color:#dbe7ff; }
+</style>
+</head>
+<body>
+<header>🏇 競馬ポータル</header>
+<div class="wrap">
+
+  <h2>自分のAI</h2>
+  <div class="grid">
+    <a class="mine" href="newspapers.html">予想新聞<small>一覧(いちばん上が最新)</small></a>
+    <a class="mine" href="reports.html">予想結果<small>日ごとの的中・回収</small></a>
+    <a class="mine" href="https://keiba-dragon.github.io/horse_racing_ai/actual_bet_roi.html">実買いの収支<small>日別・券種別・月別</small></a>
+    <a class="mine" href="index.html">モデルレポート</a>
+  </div>
+
+  <h2>新聞・出馬表</h2>
+  <div class="grid">
+    <a href="https://race.netkeiba.com/top/race_list.html">netkeiba レース一覧<small>出馬表・競馬新聞</small></a>
+    <a href="https://p.keibabook.co.jp/">競馬ブック</a>
+    <a href="https://www.nikkansports.com/keiba/">日刊スポーツ 競馬</a>
+    <a href="https://tospo-keiba.jp/">東スポ競馬</a>
+    <a href="https://www.keibalab.jp/">競馬ラボ</a>
+    <a href="https://umanity.jp/">UMAnity</a>
+    <a href="https://www.jra.go.jp/keiba/">JRA 競馬</a>
+  </div>
+
+  <h2>結果・払戻</h2>
+  <div class="grid">
+    <a href="https://race.netkeiba.com/top/race_list.html">netkeiba 結果<small>着順・レース詳細</small></a>
+    <a href="https://race.netkeiba.com/top/payback_list.html">netkeiba 払戻<small>全レースの払戻</small></a>
+    <a href="https://www.jra.go.jp/datafile/seiseki/">JRA 成績データ</a>
+    <a href="https://race.netkeiba.com/shushi/index.html">netkeiba My収支<small>要ログイン</small></a>
+    <a href="https://www.ipat.jra.go.jp/">IPAT<small>投票・照会(要ログイン)</small></a>
+  </div>
+
+  <h2>データ・その他</h2>
+  <div class="grid">
+    <a href="https://www.netkeiba.com/">netkeiba トップ</a>
+    <a href="https://db.netkeiba.com/">netkeiba データベース<small>馬・騎手・血統</small></a>
+    <a href="https://race.netkeiba.com/top/schedule.html">開催日程</a>
+    <a href="https://sp.netkeiba.com/">netkeiba スマホ版</a>
+    <a href="https://www.jra.go.jp/">JRA トップ</a>
+    <a href="https://jra-van.jp/">JRA-VAN</a>
+  </div>
+
+</div>
+</body>
+</html>
