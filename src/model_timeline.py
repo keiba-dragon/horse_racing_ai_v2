@@ -61,8 +61,14 @@ def first_commit_dates(base_dir):
     return res
 
 
+# 予想は開催日当日に作り、ページの公開だけが後日になった新聞(V13への切替時)。公開日ではなく作成日で表示する
+MADE_ON_DAY = {'20261219', '20261220'}
+
+
 def made_label(ds, first_commit):
     """(表示, css)。未コミット(=今作ったもの)は当日扱い。"""
+    if ds in MADE_ON_DAY:
+        return ('当日作成', 'ok')
     if first_commit is None or first_commit == ds:
         return ('当日公開', 'ok')
     if first_commit < ds:
@@ -80,4 +86,5 @@ def timeline_html():
         f'<p class="note">{BACKFILL_NOTE}</p>'
         '<p class="note">「当日公開」＝その日のうちにGitHubへ載せた新聞、「後日公開」＝日をまたいで載せた新聞'
         '（後日作成・作り直しの可能性が高い）。9/12より前は手動で公開していたため、公開日と作成日は一致しないことがある。'
+        '「当日作成」＝予想はその日に作り、ページだけ後日載せた新聞（12/19・12/20）。'
         '成績を集計するときは、レース前に公開された版だけを使う。</p></div>')
