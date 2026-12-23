@@ -80,7 +80,7 @@ def years(data, top=280):
     for i, (y, v) in enumerate(data):
         x, bh = i * band, v / top * h
         g += (f'<rect class="{"hi" if v > 100 else "lo"}" x="{x + 3:.1f}" y="{base - bh:.1f}" width="{band - 6:.1f}" height="{bh:.1f}" rx="2"/>'
-              f'<text class="v" x="{x + band / 2:.1f}" y="{base - bh - 5:.1f}" text-anchor="middle">{v}</text>'
+              f'<text class="v" x="{x + band / 2:.1f}" y="{base - bh + (-5 if v > 100 else 15):.1f}" text-anchor="middle">{v}</text>'
               f'<text x="{x + band / 2:.1f}" y="{base + 16}" text-anchor="middle">{y % 100:02d}</text>')
     g += f'<line x1="0" x2="{w}" y1="{y100:.1f}" y2="{y100:.1f}" stroke-dasharray="4 4"/>'
     return f'<svg class="yr" viewBox="0 0 {w} 172" role="img" aria-label="{data[0][0]}年から{data[-1][0]}年の年ごとの回収率">{g}</svg>'
