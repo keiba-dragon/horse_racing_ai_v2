@@ -8,6 +8,7 @@ import os, sys, pickle, warnings
 import numpy as np
 import pandas as pd
 from datetime import date
+from portal_link import PORTAL_LINK
 
 warnings.filterwarnings('ignore')
 sys.stdout.reconfigure(encoding='utf-8')
@@ -560,6 +561,7 @@ html = f'''<!DOCTYPE html>
   </style>
 </head>
 <body>
+{PORTAL_LINK}
 
 <nav>
   <span class="brand">🏇 競馬AI v2 — 的中率最大化モデル</span>

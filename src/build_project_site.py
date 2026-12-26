@@ -10,6 +10,7 @@ sys.stdout.reconfigure(line_buffering=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from save_conditional_logit import prepare, segment_softmax, BASE_DIR, DATA_FILE
 from save_v3 import add_computed_features
+from portal_link import PORTAL_LINK
 
 MODEL_DIR = os.path.join(BASE_DIR, 'models')
 DOCS_DIR  = os.path.join(BASE_DIR, 'docs')
@@ -559,6 +560,7 @@ def build_site(all_seg_data):
   <style>{css}</style>
 </head>
 <body>
+{PORTAL_LINK}
 
 <nav>
   <span class="nav-brand">🏇 Horse Racing AI v2</span>

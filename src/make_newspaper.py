@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import notify
 import gemini_eval
 import model_registry
+from portal_link import PORTAL_LINK
 
 
 def _decode_html(r) -> str:
@@ -1388,6 +1389,7 @@ def make_newspaper(date_str=None):
   {css}
 </head>
 <body>
+{PORTAL_LINK}
 <div class="app">
   {jvlink_warn_html}
   <div class="page-title">
@@ -1526,8 +1528,9 @@ def _update_newspaper_index(out_dir: str):
     body {{ font-family: 'Segoe UI','Noto Sans JP',sans-serif; background:#f4f6f9; color:#212121; margin:0; }}
     nav {{ background:#1a1a2e; padding:0 24px; height:52px; display:flex; align-items:center; gap:16px; }}
     .nav-brand {{ color:#fff; font-weight:700; font-size:1rem; }}
-    nav a {{ color:#ccc; text-decoration:none; font-size:.875rem; }}
+    nav a {{ white-space:nowrap; color:#ccc; text-decoration:none; font-size:.875rem; }}
     nav a:hover {{ color:#fff; }}
+    @media (max-width:480px) {{ .nav-brand {{ display:none; }} }}
     .container {{ max-width:600px; margin:24px auto 40px; padding:0 16px; }}
     h1 {{ font-size:1.4rem; margin:0 0 16px; color:#1a1a2e; }}
     ul {{ list-style:none; padding:0; margin:0; }}
@@ -1567,6 +1570,7 @@ def _update_newspaper_index(out_dir: str):
 </head>
 <body>
 <nav>
+  <a href="portal.html">← ポータル</a>
   <span class="nav-brand">🏇 競馬AI v2</span>
   <a href="index.html">モデルレポート</a>
   <a href="newspapers.html" style="color:#fff;font-weight:700;">予想新聞</a>

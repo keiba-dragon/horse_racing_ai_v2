@@ -160,7 +160,7 @@ def build_html(month_str: str, per_date: list) -> str:
 <body>
 <div class="card">
   <div class="nav">
-    <a href="index.html">← トップ</a>
+    <a href="portal.html">← ポータル</a>
     <a href="newspapers.html">予想新聞一覧</a>
     <a href="reports.html">結果レポート一覧</a>
   </div>
@@ -251,7 +251,7 @@ def update_report_index(out_dir: str):
 </head>
 <body>
 <div class="card">
-  <div class="nav"><a href="index.html">← トップ</a> | <a href="newspapers.html">予想新聞</a></div>
+  <div class="nav"><a href="portal.html">← ポータル</a> | <a href="newspapers.html">予想新聞</a></div>
   <h1>📊 予想結果レポート一覧</h1>
   <ul>{rows}</ul>
 </div>
