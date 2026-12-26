@@ -885,10 +885,6 @@ def make_newspaper(date_str=None):
   .race-seg   { color: white; font-size: 13px; padding: 2px 10px; border-radius: 10px; }
   .race-dist  { font-size: 15px; color: #888; }
   .n-horses   { font-size: 13px; color: #aaa; }
-  .seg-report-link { margin-left: auto; font-size: 13px; color: #1a237e;
-                     text-decoration: none; padding: 2px 8px; border-radius: 3px;
-                     border: 1px solid #c5cae9; background: #e8eaf6; white-space: nowrap; }
-  .seg-report-link:hover { background: #c5cae9; }
 
   /* NaN Alert */
   .nan-alert { padding: 4px 12px; background: #fff8f8;
@@ -1302,8 +1298,6 @@ def make_newspaper(date_str=None):
         if venue_key not in venue_order:
             venue_order.append(venue_key)
 
-        acc_report_href = f'accuracy_model_report_20{tgt_date}.html#tab-{seg_key}' if seg_key else '#'
-
         # 払戻バナー（結果確定後）
         payout_banner = ''
         if race_res:
@@ -1328,7 +1322,6 @@ def make_newspaper(date_str=None):
     <span class="race-seg" style="background:{seg_color}">{seg_lbl}</span>
     <span class="race-dist">{surf}{dist_str}</span>
     <span class="n-horses">{len(grp)}頭　特徴{len(display_feats)}個</span>
-    <a class="seg-report-link" href="{acc_report_href}" target="_blank">📊 モデル</a>
   </div>
   {payout_banner}
   {gemini_html}
@@ -1397,8 +1390,7 @@ def make_newspaper(date_str=None):
     <span class="subtitle">{len(race_data)}レース / {len(result)}頭</span>
     <span class="subtitle" style="color:#90caf9">更新: {generated_at}</span>
     <span style="margin-left:auto;display:flex;gap:6px;flex-shrink:1;flex-wrap:wrap;justify-content:flex-end">
-      <a class="report-btn" href="accuracy_model_report_20{tgt_date}.html">📊 予想</a>
-      <a class="report-btn" href="model_report_20{tgt_date}.html" style="background:#1b5e20">📈 ROI</a>
+      <a class="report-btn" href="https://keiba-dragon.github.io/horse_racing_ai_v2/reports.html">📊 予想結果</a>
     </span>
   </div>
 
