@@ -3,6 +3,7 @@
 import sys, io, os, re, json, pickle, argparse, glob
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 import pandas as pd, numpy as np
+from portal_link import PORTAL_LINK
 # pandas 1.x pickleとの互換パッチ
 try:
     import pandas.core.arrays.string_ as _s
@@ -648,6 +649,7 @@ body{{font-family:'Hiragino Sans','Yu Gothic',sans-serif;background:#0d1117;colo
 </style>
 </head>
 <body>
+{PORTAL_LINK}
 <div class="top-bar">
   <h1>🏇 競馬新聞 AI予想版</h1>
   <div class="date">{date_label} — {venue_names_str} 計{total_races}レース</div>
@@ -753,6 +755,7 @@ footer a{{color:#4a9eff;text-decoration:none}}
 </style>
 </head>
 <body>
+{PORTAL_LINK}
 <header>
   <h1>🏇 競馬AI ダッシュボード</h1>
   <p>LightGBM + LambdaMART による競馬予測システム</p>

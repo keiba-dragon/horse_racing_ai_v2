@@ -11,6 +11,7 @@ import numpy as np
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
+from portal_link import PORTAL_LINK
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
@@ -329,6 +330,7 @@ def generate(date_str, csv_path):
 <style>{CSS}</style>
 </head>
 <body>
+{PORTAL_LINK}
 <div class="page-header">
   <div class="page-title">競馬新聞</div>
   <div class="page-sub">{date_label}</div>
