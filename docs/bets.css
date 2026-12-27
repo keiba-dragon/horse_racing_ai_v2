@@ -33,6 +33,8 @@ tr.hi td{font-weight:700}
 .tb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 18px}.tb a{display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;color:var(--ac);text-decoration:none;font-size:14px;font-weight:700}.tb a[aria-current]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
 .in>h3:first-child{margin-top:4px}.tk a:last-child:nth-child(odd){grid-column:1/-1}
 .fd .tw{padding:2px 6px}.fd .tw td,.fd .tw th{padding-left:4px;padding-right:4px}td:first-child{min-width:5em}.fd .fd .in{padding:2px 8px 10px}
+@media(max-width:480px){.c5 table{font-size:13px}.fd .c5 td,.fd .c5 th{padding-left:2px;padding-right:2px}.c5 th{font-size:11px}.c5 td:first-child{min-width:4.6em}}
+@media(min-width:700px){.kp{grid-template-columns:repeat(4,1fr)}.tk{grid-template-columns:repeat(5,minmax(0,1fr))}.tk a:last-child:nth-child(odd){grid-column:auto}h1{font-size:30px}.bars{--lw:230px}}
 .tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
 .tr .r{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
 .tr .r b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .h{min-height:0;font-size:12px;color:var(--mu)}
@@ -43,5 +45,3 @@ tr.hi td{font-weight:700}
 .tr details[open]>summary>span::before{transform:rotate(45deg)}
 .tr .s{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .s .r>span{padding-left:25px}.tr .s summary>span::before{left:11px}
 .tr .s .s{background:var(--sf)}.tr .s .s .r>span{padding-left:35px}.tr .s .s summary>span::before{left:21px}.tr .s p{margin:0;padding:8px 0 10px 35px;font-size:13px}
-@media(max-width:480px){.c5 table{font-size:13px}.fd .c5 td,.fd .c5 th{padding-left:2px;padding-right:2px}.c5 th{font-size:11px}.c5 td:first-child{min-width:4.6em}}
-@media(min-width:700px){.kp{grid-template-columns:repeat(4,1fr)}.tk{grid-template-columns:repeat(5,minmax(0,1fr))}.tk a:last-child:nth-child(odd){grid-column:auto}h1{font-size:30px}.bars{--lw:230px}}
