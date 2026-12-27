@@ -23,6 +23,7 @@ RULE_DESC = "V13＋オッズの3着内率50%以上・期待値110%以上"
 # 押すと内訳が開く表(tree)の見た目
 TREE_CSS = """.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
 .tr .tq{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
+.tr.k4 .tq{grid-template-columns:minmax(0,1fr) 36px 40px 46px 46px;gap:5px}.tr.k4 .tq b{font-size:12px;white-space:nowrap}.tr.k4 .th b{font-size:10.5px}.tr .tz>p+*,.tr .tz>*+p{border-top:1px solid var(--ln)}
 .tr .tq b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .th{min-height:0;font-size:12px;color:var(--mu)}
 .tr>details,.tr>.tq:not(.th),.tz>details+*,.tz>.tq+*{border-top:1px solid var(--ln)}
 .tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
@@ -190,17 +191,17 @@ def record_table():
     return f"<p><b>{state}</b></p>" + table(["買い方", "点数", "的中率", "回収率", "過去"], rows)
 
 
-def tree(head, nodes):
-    """押すとその中の内訳が開く表。node = (名前, 数字の並び, 中身)。中身は node のリストか、説明の文か、None。"""
+def tree(head, nodes, cls=""):
+    """押すとその中の内訳が開く表。node = (名前, 数字の並び, 中身)。中身は node と説明の文を並べたリストか、説明の文か、None。"""
     def cells(name, vals):
         return f"<span>{name}</span>" + "".join(f"<b>{v}</b>" for v in vals)
 
     def row(name, vals, sub=None):
         if not sub:
             return f'<div class="tq">{cells(name, vals)}</div>'
-        inside = f"<p>{sub}</p>" if isinstance(sub, str) else "".join(row(*n) for n in sub)
+        inside = "".join(f"<p>{n}</p>" if isinstance(n, str) else row(*n) for n in ([sub] if isinstance(sub, str) else sub))
         return f'<details><summary class="tq">{cells(name, vals)}</summary><div class="tz">{inside}</div></details>'
-    return f'<div class="tr"><div class="tq th">{cells(head[0], head[1:])}</div>' + "".join(row(*n) for n in nodes) + "</div>"
+    return f'<div class="tr{cls}"><div class="tq th">{cells(head[0], head[1:])}</div>' + "".join(row(*n) for n in nodes) + "</div>"
 
 
 def hit(roi, rate):
@@ -221,8 +222,34 @@ TOP1 = tree(["", "件数", "勝率", "単勝", "複勝"], [
     ("Wの1位", ["41,269", "25.1%", "90.0%", hit("90.4%", "55.2%")], [
         ("Vも1位", BOTH_ROW, BOTH_IN),
         ("Vは2位以下", ["18,639", "15.5%", "92.4%", hit("90.8%", "43.4%")])]),
-    ("1番人気", ["41,269", "32.4%", "78.8%", hit("84.2%", "63.9%")]),
+    ("1番人気", ["41,269", "32.4%", "78.8%", hit("84.2%", "63.9%")], [
+        ("Wが<br>20%以上", ["4,112", "49.2%", "90.9%", hit("95.3%", "82.1%")]),
+        ("Wが<br>15〜20%", ["8,647", "38.2%", "84.2%", hit("89.3%", "71.9%")]),
+        ("Wが<br>8〜15%", ["23,601", "29.7%", "77.8%", hit("83.1%", "61.2%")]),
+        ("Wが<br>8%未満", ["4,908", "21.0%", "63.6%", hit("71.3%", "47.6%")])]),
 ])
+# 買い方ごとの成績(予想結果の一覧に出す)。H110の内訳は、H110の2,671点をW1と人気で分け直した数字
+WAYS = tree(["", "件数", "的中", "回収率", "10本除く"], [
+    ("複勝 H110", ["2,671", "61.8%", "102.6%", "100.4%"], [
+        f"{RULE_DESC}の馬を、1レースに1頭だけ買います。直近1年を6分前のオッズで見ると101%（280点）です。",
+        ("3頭抜け", ["896", "65.8%", "109.3%", "103.2%"], "Wの3位と4位の差が2ポイント以上のレースです。誤差は±3.6。"),
+        ("それ以外", ["1,775", "59.7%", "99.3%", "96.1%"]),
+        ("1番人気のWが20%未満", ["1,646", "61.4%", "107.0%", "103.5%"]),
+        ("1番人気のWが20%以上", ["1,025", "62.3%", "95.6%", "90.5%"]),
+        ("1番人気の馬", ["242", "64.9%", "103.7%", "94.7%"]),
+        ("2番人気の馬", ["1,998", "62.6%", "102.8%", "99.8%"]),
+        ("3番人気の馬", ["421", "56.3%", "100.7%", "88.8%"])]),
+    ("単勝", ["760", "約27%", "109%", "101%"],
+     '勝つ確率20%以上・期待値100%以上の馬を、1レースに1頭だけ買います。直近1年を6分前のオッズで見ると104%（84点）です。<a href="bet_tansho.html">くわしく</a>'),
+    ("単勝 大穴", ["945", "4.7%", "128%", "86%"], "Wの1位が20倍以上の時に、その単勝を買います。最大108連敗です。"),
+    ("馬連", ["2,378", "21.9%", "111.8%", "102.4%"],
+     '1番人気のWが20%以上で10頭以上のレースで、Wの1位と2位を1点買います。直近1年を6分前のオッズで見ると92.5%（239レース）です。<a href="bet_umaren.html">くわしく</a>'),
+    ("枠連", ["2,378", "25.9%", "112.5%", "104.0%"], "馬連と同じレース、同じ2頭です。直近1年を6分前のオッズで見ると90.9%です。"),
+    ("ワイド", ["647", "39.9%", "122.8%", "102.7%"],
+     '芝1400m以下で、Wの上位3頭が抜けているレースで、Wの1位から2位・3位へ2点買います。<a href="bet_wide.html">くわしく</a>'),
+    ("三連複", ["454", "31.9%", "144.8%", "90.8%"],
+     'ワイドと似た条件のレースで、13点買います。<a href="bet_sanrenpuku.html">くわしく</a>'),
+], " k4")
 BOTH = """<h2>1位の馬の成績</h2>
 <p><b>VとWの両方が1位で、Wの差も10%以上なら、複勝は99.0%でほぼトントンです。100%を超えるとは言えません。</b></p>
 <p>行を押すと、その中の内訳が開きます。</p>
@@ -561,11 +588,15 @@ results = DOCS / "reports.html"
 html = results.read_text(encoding="utf-8")
 block = f"""{ichii_block.START}
 <style>{TREE_CSS}.tr{{--bg:#fff;--sf:#fff;--so:#e9ecf5;--ln:#e0e4ee;--mu:#5b6275;--ac:#3948b5}}
-.tr summary{{background:none;box-shadow:none;border-radius:0;margin:0}}.tr summary::after{{display:none}}.tr .tq>span{{text-align:left;font-size:13.5px}}</style>
+.tr summary{{background:none;box-shadow:none;border-radius:0;margin:0}}.tr summary::after{{display:none}}.tr .tq>span{{text-align:left;font-size:13.5px}}.tr p a{{color:#3948b5}}</style>
 <h2>1位の馬の成績（2013〜26年）</h2>
 <p>行を押すと、その中の内訳が開きます。</p>
 {TOP1}
 <p>Vは新聞のモデル（V13）、Wは配当の高いワイドで学習した研究用のモデルです。単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。過去の8頭以上のレースを、オッズは見ずに買った場合の計算です。</p>
+<h2>買い方ごとの成績（2017〜26年）</h2>
+<p>行を押すと、買い方と内訳が開きます。</p>
+{WAYS}
+<p>確定オッズか実際の払戻で計算した、過去のレースの成績です。件数は点数で、ワイドと三連複はレースの数です。「10本除く」は、大きい当たり10本を除いた回収率です。たくさん試した中から選んだ買い方なので、これからも同じ成績になるとは言えません。</p>
 {ichii_block.END}"""
 results.write_text(ichii_block.put(html, block), encoding="utf-8")
 
