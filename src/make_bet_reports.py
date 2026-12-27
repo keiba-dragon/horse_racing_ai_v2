@@ -7,6 +7,7 @@
 これからのレースの記録だけは src/bet_records.json の集計を読む(record_table)。
 検証をやり直したら、このファイルの数字を直して実行し直す: python src/make_bet_reports.py
 """
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -17,7 +18,7 @@ UPDATED = "2026年12月27日"
 RULE = "H110"
 RULE_DESC = "V13＋オッズの3着内率50%以上・期待値110%以上"
 
-# 押すと内訳が開く表(tree)の見た目。ポータルのトップでも使う
+# 押すと内訳が開く表(tree)の見た目
 TREE_CSS = """.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
 .tr .r{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
 .tr .r b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .h{min-height:0;font-size:12px;color:var(--mu)}
@@ -246,6 +247,9 @@ def inner(body):
     return body.replace("<h2>", "<h3>").replace("</h2>", "</h3>")
 
 
+CSS_VER = hashlib.md5((CSS + TREE_CSS).encode()).hexdigest()[:8]
+
+
 def page(fn, title, lead, body):
     top = fn == "bets.html"
     nav = '<a href="portal.html">← ポータル</a>'
@@ -255,7 +259,7 @@ def page(fn, title, lead, body):
         f'<a href="{f}"{" aria-current=page" if f == fn else ""}>{t}</a>' for f, t, *_ in TICKETS) + "</div>"
     (DOCS / fn).write_text(f"""<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} | 買い目レポート</title><link rel="stylesheet" href="bets.css"></head><body><div class="w">
+<title>{title} | 買い目レポート</title><link rel="stylesheet" href="bets.css?v={CSS_VER}"></head><body><div class="w">
 <nav>{nav}</nav>
 {tabs}<h1>{title}</h1>
 <p class="mu">{UPDATED}更新</p>
@@ -548,22 +552,10 @@ page("bet_umaren.html", "馬連・枠連",
          + "<p>W1が1番人気を7位以下に見たレースで、V13の軸と、W1が一番評価する20倍以上の馬を買った場合です。最大308連敗もあり、買う根拠にはなりません。</p>")
      + WORDS)
 
-# ---------------------------------------------------------------- ポータルのトップ
-portal = DOCS / "portal.html"
-html = portal.read_text(encoding="utf-8")
-top = f"""<!-- 1位の馬の成績: src/make_bet_reports.py が書く -->
-  <h2>1位の馬の成績（2013〜26年）</h2>
-  <style>.tr{{--bg:#fff;--sf:#fff;--so:#eef1fb;--ln:#e3e6ec;--mu:#5b6275;--ac:#1565c0}}
-{TREE_CSS}.tn{{font-size:.8rem;color:#5b6275;margin:0}}</style>
-  {TOP1}
-  <p class="tn">行を押すと内訳が開きます。単勝と複勝は回収率、薄い数字は3着以内に来た割合です。</p>
-<!-- /1位の馬の成績 -->"""
-block = re.compile(r"<!-- 1位の馬の成績: .*?<!-- /1位の馬の成績 -->", re.S)
-if block.search(html):
-    html = block.sub(lambda _: top, html)
-else:
-    html = html.replace("\n  <h2>新聞・出馬表</h2>", f"\n  {top}\n\n  <h2>新聞・出馬表</h2>", 1)
-portal.write_text(html, encoding="utf-8")
-
 (DOCS / "bets.css").write_text(CSS.lstrip() + TREE_CSS, encoding="utf-8")
+
+# ポータルのボタン: 中身が変わるたびにリンクの ?v= を変え、スマホに残った前のページが開かないようにする
+portal = DOCS / "portal.html"
+ver = hashlib.md5((DOCS / "bets.html").read_bytes()).hexdigest()[:8]
+portal.write_text(re.sub(r'href="bets\.html[^"]*"', f'href="bets.html?v={ver}"', portal.read_text(encoding="utf-8")), encoding="utf-8")
 print("ok:", ", ".join(["bets.html", "bets.css"] + [t[0] for t in TICKETS]))
