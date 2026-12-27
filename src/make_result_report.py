@@ -300,6 +300,7 @@ def update_report_index(out_dir: str):
     """docs/reports.html を再生成（新しい順）。
     12/19以降は新モデル(V13)の result_v13_YYYYMMDD.html、それより前は旧モデル(V2)の report_YYYYMMDD.html を載せる。"""
     import glob
+    from ichii_block import keep
     from model_timeline import V13_FROM
     wd = '月火水木金土日'
 
@@ -386,6 +387,7 @@ def update_report_index(out_dir: str):
 </html>'''
 
     out = os.path.join(out_dir, 'reports.html')
+    html = keep(out, html)   # 「1位の馬の成績」の表を引き継ぐ
     with open(out, 'w', encoding='utf-8') as f:
         f.write(html)
     print(f'結果インデックス更新: {out}')

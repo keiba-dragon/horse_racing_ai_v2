@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 
+import ichii_block
+
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 UPDATED = "2026年12月27日"
 # 複勝の買い方の呼び名と説明。名前を変える時はここだけ直す(12/23まで「50の110」)
@@ -557,18 +559,15 @@ page("bet_umaren.html", "馬連・枠連",
 # 予想結果の一覧(reports.html)の上にも、1位の馬の成績を出す。目印のコメントの間だけを書き換える
 results = DOCS / "reports.html"
 html = results.read_text(encoding="utf-8")
-block = f"""<!-- 1位の馬の成績: src/make_bet_reports.py が書く -->
+block = f"""{ichii_block.START}
 <style>{TREE_CSS}.tr{{--bg:#fff;--sf:#fff;--so:#e9ecf5;--ln:#e0e4ee;--mu:#5b6275;--ac:#3948b5}}
 .tr summary{{background:none;box-shadow:none;border-radius:0;margin:0}}.tr summary::after{{display:none}}.tr .tq>span{{text-align:left;font-size:13.5px}}</style>
 <h2>1位の馬の成績（2013〜26年）</h2>
 <p>行を押すと、その中の内訳が開きます。</p>
 {TOP1}
 <p>Vは新聞のモデル（V13）、Wは配当の高いワイドで学習した研究用のモデルです。単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。過去の8頭以上のレースを、オッズは見ずに買った場合の計算です。</p>
-<!-- /1位の馬の成績 -->"""
-html, n = re.subn(r"(?s)<!-- 1位の馬の成績: .*?<!-- /1位の馬の成績 -->", lambda _: block, html)
-if n != 1:
-    raise SystemExit("reports.html に「1位の馬の成績」の目印がありません")
-results.write_text(html, encoding="utf-8")
+{ichii_block.END}"""
+results.write_text(ichii_block.put(html, block), encoding="utf-8")
 
 # ポータルのボタン: 中身が変わるたびにリンクの ?v= を変え、スマホに残った前のページが開かないようにする
 portal = DOCS / "portal.html"
