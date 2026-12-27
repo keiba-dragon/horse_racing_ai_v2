@@ -387,7 +387,7 @@ def update_report_index(out_dir: str):
 </html>'''
 
     out = os.path.join(out_dir, 'reports.html')
-    html = keep(out, html)   # 「1位の馬の成績」の表を引き継ぐ
+    html = keep(out, html)   # 上に「実際の結果」の表を入れる
     with open(out, 'w', encoding='utf-8') as f:
         f.write(html)
     print(f'結果インデックス更新: {out}')
