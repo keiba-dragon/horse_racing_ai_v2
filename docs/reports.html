@@ -31,6 +31,24 @@
 <div class="w">
   <nav><a href="portal.html">← ポータル</a><a href="newspapers.html">予想新聞</a><a href="index.html">モデルレポート</a></nav>
   <h1>予想結果レポート</h1>
+<!-- 1位の馬の成績: src/make_bet_reports.py が書く -->
+<style>.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tr .tq{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
+.tr .tq b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .th{min-height:0;font-size:12px;color:var(--mu)}
+.tr>details,.tr>.tq:not(.th),.tz>details+*,.tz>.tq+*{border-top:1px solid var(--ln)}
+.tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
+.tr .tq>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
+.tr summary>span::before{content:'';position:absolute;left:1px;top:.45em;width:6px;height:6px;border-right:2px solid var(--ac);border-bottom:2px solid var(--ac);transform:rotate(-45deg)}
+.tr details[open]>summary>span::before{transform:rotate(45deg)}
+.tr .tz{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .tz .tq>span{padding-left:25px}.tr .tz summary>span::before{left:11px}
+.tr .tz .tz{background:var(--sf)}.tr .tz .tz .tq>span{padding-left:35px}.tr .tz .tz summary>span::before{left:21px}.tr .tz p{margin:0;padding:8px 0 10px 35px;font-size:13px}
+.tr{--bg:#fff;--sf:#fff;--so:#e9ecf5;--ln:#e0e4ee;--mu:#5b6275;--ac:#3948b5}
+.tr summary{background:none;box-shadow:none;border-radius:0;margin:0}.tr summary::after{display:none}.tr .tq>span{text-align:left;font-size:13.5px}</style>
+<h2>1位の馬の成績（2013〜26年）</h2>
+<p>行を押すと、その中の内訳が開きます。</p>
+<div class="tr"><div class="tq th"><span></span><b>件数</b><b>勝率</b><b>単勝</b><b>複勝</b></div><details><summary class="tq"><span>Vの1位</span><b>41,269</b><b>29.8%</b><b>84.7%</b><b>87.3%<small>61.3%</small></b></summary><div class="tz"><details><summary class="tq"><span>Wも1位</span><b>22,630</b><b>32.9%</b><b>88.0%</b><b>90.0%<small>64.9%</small></b></summary><div class="tz"><details><summary class="tq"><span>Wの差が<br>10%以上</span><b>1,442</b><b>50.1%</b><b>94.4%</b><b>99.0%<small>83.2%</small></b></summary><div class="tz"><p>Wの1位の数字が2位より10以上、4位より15以上高い馬です（例：1位が25%、2位が15%、4位が10%）。年に約100点で、誤差は単勝±3.0、複勝±1.3です。複勝は12月26日から記録しています。</p></div></details><div class="tq"><span>それ以外</span><b>21,188</b><b>31.8%</b><b>87.6%</b><b>89.4%<small>63.6%</small></b></div></div></details><div class="tq"><span>Wは2位以下</span><b>18,639</b><b>26.0%</b><b>80.7%</b><b>84.0%<small>56.9%</small></b></div></div></details><details><summary class="tq"><span>Wの1位</span><b>41,269</b><b>25.1%</b><b>90.0%</b><b>90.4%<small>55.2%</small></b></summary><div class="tz"><details><summary class="tq"><span>Vも1位</span><b>22,630</b><b>32.9%</b><b>88.0%</b><b>90.0%<small>64.9%</small></b></summary><div class="tz"><details><summary class="tq"><span>Wの差が<br>10%以上</span><b>1,442</b><b>50.1%</b><b>94.4%</b><b>99.0%<small>83.2%</small></b></summary><div class="tz"><p>Wの1位の数字が2位より10以上、4位より15以上高い馬です（例：1位が25%、2位が15%、4位が10%）。年に約100点で、誤差は単勝±3.0、複勝±1.3です。複勝は12月26日から記録しています。</p></div></details><div class="tq"><span>それ以外</span><b>21,188</b><b>31.8%</b><b>87.6%</b><b>89.4%<small>63.6%</small></b></div></div></details><div class="tq"><span>Vは2位以下</span><b>18,639</b><b>15.5%</b><b>92.4%</b><b>90.8%<small>43.4%</small></b></div></div></details><div class="tq"><span>1番人気</span><b>41,269</b><b>32.4%</b><b>78.8%</b><b>84.2%<small>63.9%</small></b></div></div>
+<p>Vは新聞のモデル（V13）、Wは配当の高いワイドで学習した研究用のモデルです。単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。過去の8頭以上のレースを、オッズは見ずに買った場合の計算です。</p>
+<!-- /1位の馬の成績 -->
   <h2>新モデル V13（12/19〜）</h2>
   <p>本命(評価1位)の成績と、予想の勝率が当たっていたか。日を選ぶとその日のくわしい結果へ。</p>
   <a class="big" href="result_v13.html"><b>通算ダッシュボード</b><span>4日・97レース・◎1着29・3着内51</span></a>
