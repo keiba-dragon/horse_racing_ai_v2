@@ -216,6 +216,7 @@ def build_html(month_str: str, per_date: list) -> str:
 def update_report_index(out_dir: str):
     """docs/reports.html を再生成（日次+月次、新しい順）。"""
     import glob as _glob
+    from ichii_block import keep
     daily = sorted(_glob.glob(os.path.join(out_dir, 'report_????????.html')), reverse=True)
     monthly = sorted(_glob.glob(os.path.join(out_dir, 'report_??????_monthly.html')), reverse=True)
 
@@ -259,6 +260,7 @@ def update_report_index(out_dir: str):
 </html>'''
 
     out = os.path.join(out_dir, 'reports.html')
+    html = keep(out, html)   # 「1位の馬の成績」の表を引き継ぐ
     with open(out, 'w', encoding='utf-8') as f:
         f.write(html)
     print(f'結果インデックス更新: {out}')
