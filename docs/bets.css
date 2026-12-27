@@ -33,4 +33,5 @@ tr.hi td{font-weight:700}
 .tb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 18px}.tb a{display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;color:var(--ac);text-decoration:none;font-size:14px;font-weight:700}.tb a[aria-current]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
 .in>h3:first-child{margin-top:4px}.tk a:last-child:nth-child(odd){grid-column:1/-1}
 .fd .tw{padding:2px 6px}.fd .tw td,.fd .tw th{padding-left:4px;padding-right:4px}td:first-child{min-width:5em}.fd .fd .in{padding:2px 8px 10px}
+@media(max-width:480px){.c5 table{font-size:13px}.fd .c5 td,.fd .c5 th{padding-left:2px;padding-right:2px}.c5 th{font-size:11px}.c5 td:first-child{min-width:4.6em}}
 @media(min-width:700px){.kp{grid-template-columns:repeat(4,1fr)}.tk{grid-template-columns:repeat(5,minmax(0,1fr))}.tk a:last-child:nth-child(odd){grid-column:auto}h1{font-size:30px}.bars{--lw:230px}}
