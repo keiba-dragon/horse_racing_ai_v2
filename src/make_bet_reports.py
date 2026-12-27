@@ -20,15 +20,15 @@ RULE_DESC = "V13＋オッズの3着内率50%以上・期待値110%以上"
 
 # 押すと内訳が開く表(tree)の見た目
 TREE_CSS = """.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
-.tr .r{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
-.tr .r b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .h{min-height:0;font-size:12px;color:var(--mu)}
-.tr>details,.tr>.r:not(.h),.s>details+*,.s>.r+*{border-top:1px solid var(--ln)}
+.tr .tq{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
+.tr .tq b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .th{min-height:0;font-size:12px;color:var(--mu)}
+.tr>details,.tr>.tq:not(.th),.tz>details+*,.tz>.tq+*{border-top:1px solid var(--ln)}
 .tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
-.tr .r>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
+.tr .tq>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
 .tr summary>span::before{content:'';position:absolute;left:1px;top:.45em;width:6px;height:6px;border-right:2px solid var(--ac);border-bottom:2px solid var(--ac);transform:rotate(-45deg)}
 .tr details[open]>summary>span::before{transform:rotate(45deg)}
-.tr .s{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .s .r>span{padding-left:25px}.tr .s summary>span::before{left:11px}
-.tr .s .s{background:var(--sf)}.tr .s .s .r>span{padding-left:35px}.tr .s .s summary>span::before{left:21px}.tr .s p{margin:0;padding:8px 0 10px 35px;font-size:13px}
+.tr .tz{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .tz .tq>span{padding-left:25px}.tr .tz summary>span::before{left:11px}
+.tr .tz .tz{background:var(--sf)}.tr .tz .tz .tq>span{padding-left:35px}.tr .tz .tz summary>span::before{left:21px}.tr .tz p{margin:0;padding:8px 0 10px 35px;font-size:13px}
 """
 
 CSS = """
@@ -195,10 +195,10 @@ def tree(head, nodes):
 
     def row(name, vals, sub=None):
         if not sub:
-            return f'<div class="r">{cells(name, vals)}</div>'
+            return f'<div class="tq">{cells(name, vals)}</div>'
         inside = f"<p>{sub}</p>" if isinstance(sub, str) else "".join(row(*n) for n in sub)
-        return f'<details><summary class="r">{cells(name, vals)}</summary><div class="s">{inside}</div></details>'
-    return f'<div class="tr"><div class="r h">{cells(head[0], head[1:])}</div>' + "".join(row(*n) for n in nodes) + "</div>"
+        return f'<details><summary class="tq">{cells(name, vals)}</summary><div class="tz">{inside}</div></details>'
+    return f'<div class="tr"><div class="tq th">{cells(head[0], head[1:])}</div>' + "".join(row(*n) for n in nodes) + "</div>"
 
 
 def hit(roi, rate):
@@ -554,8 +554,27 @@ page("bet_umaren.html", "馬連・枠連",
 
 (DOCS / "bets.css").write_text(CSS.lstrip() + TREE_CSS, encoding="utf-8")
 
+# 予想結果の一覧(reports.html)の上にも、1位の馬の成績を出す。目印のコメントの間だけを書き換える
+results = DOCS / "reports.html"
+html = results.read_text(encoding="utf-8")
+block = f"""<!-- 1位の馬の成績: src/make_bet_reports.py が書く -->
+<style>{TREE_CSS}.tr{{--bg:#fff;--sf:#fff;--so:#e9ecf5;--ln:#e0e4ee;--mu:#5b6275;--ac:#3948b5}}
+.tr summary{{background:none;box-shadow:none;border-radius:0;margin:0}}.tr summary::after{{display:none}}.tr .tq>span{{text-align:left;font-size:13.5px}}</style>
+<h2>1位の馬の成績（2013〜26年）</h2>
+<p>行を押すと、その中の内訳が開きます。</p>
+{TOP1}
+<p>Vは新聞のモデル（V13）、Wは配当の高いワイドで学習した研究用のモデルです。単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。過去の8頭以上のレースを、オッズは見ずに買った場合の計算です。</p>
+<!-- /1位の馬の成績 -->"""
+html, n = re.subn(r"(?s)<!-- 1位の馬の成績: .*?<!-- /1位の馬の成績 -->", lambda _: block, html)
+if n != 1:
+    raise SystemExit("reports.html に「1位の馬の成績」の目印がありません")
+results.write_text(html, encoding="utf-8")
+
 # ポータルのボタン: 中身が変わるたびにリンクの ?v= を変え、スマホに残った前のページが開かないようにする
 portal = DOCS / "portal.html"
-ver = hashlib.md5((DOCS / "bets.html").read_bytes()).hexdigest()[:8]
-portal.write_text(re.sub(r'href="bets\.html[^"]*"', f'href="bets.html?v={ver}"', portal.read_text(encoding="utf-8")), encoding="utf-8")
+html = portal.read_text(encoding="utf-8")
+for name in ("bets", "reports"):
+    ver = hashlib.md5((DOCS / f"{name}.html").read_bytes()).hexdigest()[:8]
+    html = re.sub(rf'href="{name}\.html[^"]*"', f'href="{name}.html?v={ver}"', html)
+portal.write_text(html, encoding="utf-8")
 print("ok:", ", ".join(["bets.html", "bets.css"] + [t[0] for t in TICKETS]))
