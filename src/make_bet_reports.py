@@ -12,10 +12,23 @@ import re
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
-UPDATED = "2026年12月23日"
+UPDATED = "2026年12月27日"
 # 複勝の買い方の呼び名と説明。名前を変える時はここだけ直す(12/23まで「50の110」)
 RULE = "H110"
 RULE_DESC = "V13＋オッズの3着内率50%以上・期待値110%以上"
+
+# 押すと内訳が開く表(tree)の見た目。ポータルのトップでも使う
+TREE_CSS = """.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tr .r{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
+.tr .r b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .h{min-height:0;font-size:12px;color:var(--mu)}
+.tr>details,.tr>.r:not(.h),.s>details+*,.s>.r+*{border-top:1px solid var(--ln)}
+.tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
+.tr .r>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
+.tr summary>span::before{content:'';position:absolute;left:1px;top:.45em;width:6px;height:6px;border-right:2px solid var(--ac);border-bottom:2px solid var(--ac);transform:rotate(-45deg)}
+.tr details[open]>summary>span::before{transform:rotate(45deg)}
+.tr .s{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .s .r>span{padding-left:25px}.tr .s summary>span::before{left:11px}
+.tr .s .s{background:var(--sf)}.tr .s .s .r>span{padding-left:35px}.tr .s .s summary>span::before{left:21px}.tr .s p{margin:0;padding:8px 0 10px 35px;font-size:13px}
+"""
 
 CSS = """
 :root{--bg:#f4f6f9;--sf:#fff;--ink:#1a1a2e;--mu:#5b6275;--ln:#e0e4ee;--so:#e9ecf5;--ac:#3948b5;--v2:#8a93b8;--good:#1b7a4b;--warn:#a85b0c}
@@ -53,16 +66,6 @@ tr.hi td{font-weight:700}
 .tb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 18px}.tb a{display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;color:var(--ac);text-decoration:none;font-size:14px;font-weight:700}.tb a[aria-current]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
 .in>h3:first-child{margin-top:4px}.tk a:last-child:nth-child(odd){grid-column:1/-1}
 .fd .tw{padding:2px 6px}.fd .tw td,.fd .tw th{padding-left:4px;padding-right:4px}td:first-child{min-width:5em}.fd .fd .in{padding:2px 8px 10px}
-.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
-.tr .r{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
-.tr .r b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .h{min-height:0;font-size:12px;color:var(--mu)}
-.tr>details,.tr>.r:not(.h),.s>details+*,.s>.r+*{border-top:1px solid var(--ln)}
-.tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
-.tr .r>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
-.tr summary>span::before{content:'';position:absolute;left:1px;top:.45em;width:6px;height:6px;border-right:2px solid var(--ac);border-bottom:2px solid var(--ac);transform:rotate(-45deg)}
-.tr details[open]>summary>span::before{transform:rotate(45deg)}
-.tr .s{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .s .r>span{padding-left:25px}.tr .s summary>span::before{left:11px}
-.tr .s .s{background:var(--sf)}.tr .s .s .r>span{padding-left:35px}.tr .s .s summary>span::before{left:21px}.tr .s p{margin:0;padding:8px 0 10px 35px;font-size:13px}
 @media(max-width:480px){.c5 table{font-size:13px}.fd .c5 td,.fd .c5 th{padding-left:2px;padding-right:2px}.c5 th{font-size:11px}.c5 td:first-child{min-width:4.6em}}
 @media(min-width:700px){.kp{grid-template-columns:repeat(4,1fr)}.tk{grid-template-columns:repeat(5,minmax(0,1fr))}.tk a:last-child:nth-child(odd){grid-column:auto}h1{font-size:30px}.bars{--lw:230px}}
 """
@@ -208,10 +211,7 @@ BOTH_IN = [
     ("それ以外", ["21,188", "31.8%", "87.6%", hit("89.4%", "63.6%")]),
 ]
 BOTH_ROW = ["22,630", "32.9%", "88.0%", hit("90.0%", "64.9%")]
-BOTH = """<h2>1位の馬の成績</h2>
-<p><b>VとWの両方が1位で、Wの差も10%以上なら、複勝は99.0%でほぼトントンです。100%を超えるとは言えません。</b></p>
-<p>行を押すと、その中の内訳が開きます。</p>
-""" + tree(["", "件数", "勝率", "単勝", "複勝"], [
+TOP1 = tree(["", "件数", "勝率", "単勝", "複勝"], [
     ("Vの1位", ["41,269", "29.8%", "84.7%", hit("87.3%", "61.3%")], [
         ("Wも1位", BOTH_ROW, BOTH_IN),
         ("Wは2位以下", ["18,639", "26.0%", "80.7%", hit("84.0%", "56.9%")])]),
@@ -219,8 +219,15 @@ BOTH = """<h2>1位の馬の成績</h2>
         ("Vも1位", BOTH_ROW, BOTH_IN),
         ("Vは2位以下", ["18,639", "15.5%", "92.4%", hit("90.8%", "43.4%")])]),
     ("1番人気", ["41,269", "32.4%", "78.8%", hit("84.2%", "63.9%")]),
-]) + """<p class="mu">単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。2013〜26年、8頭以上の41,269レース、オッズは見ずに買った場合。VはV13、WはW1のことです。</p>
+])
+BOTH = """<h2>1位の馬の成績</h2>
+<p><b>VとWの両方が1位で、Wの差も10%以上なら、複勝は99.0%でほぼトントンです。100%を超えるとは言えません。</b></p>
+<p>行を押すと、その中の内訳が開きます。</p>
+""" + TOP1 + """<p class="mu">単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。2013〜26年、8頭以上の41,269レース、オッズは見ずに買った場合。VはV13、WはW1のことです。</p>
 """
+
+
+OPEN = {"1位の馬の成績"}  # 最初から開いておく節
 
 
 def folds(body):
@@ -229,7 +236,8 @@ def folds(body):
     parts = re.split(r"<h2>(.*?)</h2>", main)
     out = parts[0]
     for title, inner in zip(parts[1::2], parts[2::2]):
-        out += fold(title, SUBS[title], inner.strip())
+        f = fold(title, SUBS[title], inner.strip())
+        out += f.replace("<details", "<details open", 1) if title in OPEN else f
     return out + rest
 
 
@@ -250,7 +258,7 @@ def page(fn, title, lead, body):
 <title>{title} | 買い目レポート</title><link rel="stylesheet" href="bets.css"></head><body><div class="w">
 <nav>{nav}</nav>
 {tabs}<h1>{title}</h1>
-<p class="mu">{UPDATED}までの検証</p>
+<p class="mu">{UPDATED}更新</p>
 {lead}
 {folds(body)}
 </div></body></html>
@@ -540,5 +548,22 @@ page("bet_umaren.html", "馬連・枠連",
          + "<p>W1が1番人気を7位以下に見たレースで、V13の軸と、W1が一番評価する20倍以上の馬を買った場合です。最大308連敗もあり、買う根拠にはなりません。</p>")
      + WORDS)
 
-(DOCS / "bets.css").write_text(CSS.lstrip(), encoding="utf-8")
+# ---------------------------------------------------------------- ポータルのトップ
+portal = DOCS / "portal.html"
+html = portal.read_text(encoding="utf-8")
+top = f"""<!-- 1位の馬の成績: src/make_bet_reports.py が書く -->
+  <h2>1位の馬の成績（2013〜26年）</h2>
+  <style>.tr{{--bg:#fff;--sf:#fff;--so:#eef1fb;--ln:#e3e6ec;--mu:#5b6275;--ac:#1565c0}}
+{TREE_CSS}.tn{{font-size:.8rem;color:#5b6275;margin:0}}</style>
+  {TOP1}
+  <p class="tn">行を押すと内訳が開きます。単勝と複勝は回収率、薄い数字は3着以内に来た割合です。</p>
+<!-- /1位の馬の成績 -->"""
+block = re.compile(r"<!-- 1位の馬の成績: .*?<!-- /1位の馬の成績 -->", re.S)
+if block.search(html):
+    html = block.sub(lambda _: top, html)
+else:
+    html = html.replace("\n  <h2>新聞・出馬表</h2>", f"\n  {top}\n\n  <h2>新聞・出馬表</h2>", 1)
+portal.write_text(html, encoding="utf-8")
+
+(DOCS / "bets.css").write_text(CSS.lstrip() + TREE_CSS, encoding="utf-8")
 print("ok:", ", ".join(["bets.html", "bets.css"] + [t[0] for t in TICKETS]))
