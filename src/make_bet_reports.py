@@ -53,6 +53,16 @@ tr.hi td{font-weight:700}
 .tb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 18px}.tb a{display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;color:var(--ac);text-decoration:none;font-size:14px;font-weight:700}.tb a[aria-current]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
 .in>h3:first-child{margin-top:4px}.tk a:last-child:nth-child(odd){grid-column:1/-1}
 .fd .tw{padding:2px 6px}.fd .tw td,.fd .tw th{padding-left:4px;padding-right:4px}td:first-child{min-width:5em}.fd .fd .in{padding:2px 8px 10px}
+.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tr .r{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
+.tr .r b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .h{min-height:0;font-size:12px;color:var(--mu)}
+.tr>details,.tr>.r:not(.h),.s>details+*,.s>.r+*{border-top:1px solid var(--ln)}
+.tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
+.tr .r>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
+.tr summary>span::before{content:'';position:absolute;left:1px;top:.45em;width:6px;height:6px;border-right:2px solid var(--ac);border-bottom:2px solid var(--ac);transform:rotate(-45deg)}
+.tr details[open]>summary>span::before{transform:rotate(45deg)}
+.tr .s{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .s .r>span{padding-left:25px}.tr .s summary>span::before{left:11px}
+.tr .s .s{background:var(--sf)}.tr .s .s .r>span{padding-left:35px}.tr .s .s summary>span::before{left:21px}.tr .s p{margin:0;padding:8px 0 10px 35px;font-size:13px}
 @media(max-width:480px){.c5 table{font-size:13px}.fd .c5 td,.fd .c5 th{padding-left:2px;padding-right:2px}.c5 th{font-size:11px}.c5 td:first-child{min-width:4.6em}}
 @media(min-width:700px){.kp{grid-template-columns:repeat(4,1fr)}.tk{grid-template-columns:repeat(5,minmax(0,1fr))}.tk a:last-child:nth-child(odd){grid-column:auto}h1{font-size:30px}.bars{--lw:230px}}
 """
@@ -66,8 +76,7 @@ TICKETS = [
     ("bet_sanrenpuku.html", "三連複", "144.8%", "条件つきの13点。大当たり10本を除くと90.8%", "454レース・答え合わせ前"),
 ]
 SUBS = {
-    "VとWの両方が1位の馬": "22,630点。勝率32.9%、単勝88.0%、複勝90.0%",
-    "両方1位で、Wの差が10%以上の馬": "1,442点。勝率50.1%、単勝94.4%、複勝99.0%",
+    "1位の馬の成績": "Vの1位・Wの1位・1番人気。押すと内訳が開く",
     "記録中の買い方": "12/26から、これからのレースで答え合わせ",
     "買い方": "何を、いつ買うか",
     "券種ごとの比較": "件数と回収率を並べた表",
@@ -175,18 +184,42 @@ def record_table():
     return f"<p><b>{state}</b></p>" + table(["買い方", "点数", "的中率", "回収率", "過去"], rows)
 
 
-# V13とW1の両方が1位にした馬(一覧と複勝のページに同じものを出す)
-BOTH = """<h2>VとWの両方が1位の馬</h2>
-<p><b>3着以内に約65%来る、当たりやすい馬です。ただ、毎レース買い続けると100%には届きません。</b></p>
-""" + table(["1位の馬", "件数", "勝率", "単勝", "複勝"], [
-    ["VとWの両方", "22,630", "32.9%", "88.0%", "90.0%<br><span class=mu>64.9%</span>"], ["Vの1位、全部", "41,269", "29.8%", "84.7%", "87.3%<br><span class=mu>61.3%</span>"],
-    ["Wの1位、全部", "41,269", "25.1%", "90.0%", "90.4%<br><span class=mu>55.2%</span>"], ["1番人気", "41,269", "32.4%", "78.8%", "84.2%<br><span class=mu>63.9%</span>"]], hi=(0,)) + """<p class="mu">単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。2013〜26年、41,269レース、オッズは見ずに買った場合。VはV13、WはW1のことです。両方が同じ馬を1位にするのは、全体の約55%のレースです。</p>
-<h2>両方1位で、Wの差が10%以上の馬</h2>
-<p><b>勝率は約50%、3着以内は83%です。複勝はほぼトントンですが、100%を超えるとは言えません。</b></p>
-<p>両方1位のうち、Wの1位の数字が2位より10以上、4位より15以上高い馬です（例：1位が25%、2位が15%、4位が10%）。8頭以上のレースだけで、オッズは使いません。</p>
-""" + table(["両方1位の馬", "件数", "勝率", "単勝", "複勝"], [
-    ["Wの差が10%以上", "1,442", "50.1%", "94.4%", "99.0%<br><span class=mu>83.2%</span>"], ["それ以外", "21,188", "31.8%", "87.6%", "89.4%<br><span class=mu>63.6%</span>"]], hi=(0,)) + """<p class="mu">上の表の22,630点を2つに分けました。Wの差が10%以上の馬は約6%で、年に約100点です。誤差は単勝±3.0、複勝±1.3です。</p>
-<p>買うなら単勝より複勝です。複勝は12月26日から記録しています。</p>
+def tree(head, nodes):
+    """押すとその中の内訳が開く表。node = (名前, 数字の並び, 中身)。中身は node のリストか、説明の文か、None。"""
+    def cells(name, vals):
+        return f"<span>{name}</span>" + "".join(f"<b>{v}</b>" for v in vals)
+
+    def row(name, vals, sub=None):
+        if not sub:
+            return f'<div class="r">{cells(name, vals)}</div>'
+        inside = f"<p>{sub}</p>" if isinstance(sub, str) else "".join(row(*n) for n in sub)
+        return f'<details><summary class="r">{cells(name, vals)}</summary><div class="s">{inside}</div></details>'
+    return f'<div class="tr"><div class="r h">{cells(head[0], head[1:])}</div>' + "".join(row(*n) for n in nodes) + "</div>"
+
+
+def hit(roi, rate):
+    return f"{roi}<small>{rate}</small>"
+
+
+# 1位にした馬の成績(一覧と複勝のページに同じものを出す)
+BOTH_IN = [
+    ("Wの差が<br>10%以上", ["1,442", "50.1%", "94.4%", hit("99.0%", "83.2%")],
+     "Wの1位の数字が2位より10以上、4位より15以上高い馬です（例：1位が25%、2位が15%、4位が10%）。年に約100点で、誤差は単勝±3.0、複勝±1.3です。複勝は12月26日から記録しています。"),
+    ("それ以外", ["21,188", "31.8%", "87.6%", hit("89.4%", "63.6%")]),
+]
+BOTH_ROW = ["22,630", "32.9%", "88.0%", hit("90.0%", "64.9%")]
+BOTH = """<h2>1位の馬の成績</h2>
+<p><b>VとWの両方が1位で、Wの差も10%以上なら、複勝は99.0%でほぼトントンです。100%を超えるとは言えません。</b></p>
+<p>行を押すと、その中の内訳が開きます。</p>
+""" + tree(["", "件数", "勝率", "単勝", "複勝"], [
+    ("Vの1位", ["41,269", "29.8%", "84.7%", hit("87.3%", "61.3%")], [
+        ("Wも1位", BOTH_ROW, BOTH_IN),
+        ("Wは2位以下", ["18,639", "26.0%", "80.7%", hit("84.0%", "56.9%")])]),
+    ("Wの1位", ["41,269", "25.1%", "90.0%", hit("90.4%", "55.2%")], [
+        ("Vも1位", BOTH_ROW, BOTH_IN),
+        ("Vは2位以下", ["18,639", "15.5%", "92.4%", hit("90.8%", "43.4%")])]),
+    ("1番人気", ["41,269", "32.4%", "78.8%", hit("84.2%", "63.9%")]),
+]) + """<p class="mu">単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。2013〜26年、8頭以上の41,269レース、オッズは見ずに買った場合。VはV13、WはW1のことです。</p>
 """
 
 
