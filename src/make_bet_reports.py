@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import ichii_block
+from ichii_block import TREE_CSS, hit, tree
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 UPDATED = "2026年12月27日"
@@ -21,19 +22,6 @@ RULE = "H110"
 RULE_DESC = "V13＋オッズの3着内率50%以上・期待値110%以上"
 
 # 押すと内訳が開く表(tree)の見た目
-TREE_CSS = """.tr{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 0 12px;font-size:13.5px;font-variant-numeric:tabular-nums}
-.tr .tq{display:grid;grid-template-columns:minmax(0,1fr) 46px 42px 42px 44px;gap:4px;align-items:center;min-height:48px;padding:7px 0;line-height:1.4}
-.tr.k4 .tq{grid-template-columns:minmax(0,1fr) 36px 40px 46px 46px;gap:5px}.tr.k4 .tq b{font-size:12px;white-space:nowrap}.tr.k4 .th b{font-size:10.5px}.tr .tz>p+*,.tr .tz>*+p{border-top:1px solid var(--ln)}
-.tr .tq b{text-align:right;font-weight:400}.tr small{display:block;color:var(--mu);font-size:12px}.tr .th{min-height:0;font-size:12px;color:var(--mu)}
-.tr>details,.tr>.tq:not(.th),.tz>details+*,.tz>.tq+*{border-top:1px solid var(--ln)}
-.tr summary{cursor:pointer;list-style:none;touch-action:manipulation}.tr summary::-webkit-details-marker{display:none}
-.tr .tq>span{position:relative;padding-left:15px}.tr summary>span{color:var(--ac);font-weight:700}
-.tr summary>span::before{content:'';position:absolute;left:1px;top:.45em;width:6px;height:6px;border-right:2px solid var(--ac);border-bottom:2px solid var(--ac);transform:rotate(-45deg)}
-.tr details[open]>summary>span::before{transform:rotate(45deg)}
-.tr .tz{border-top:1px solid var(--ln);background:var(--so);margin:0 -8px;padding:0 8px}.tr .tz .tq>span{padding-left:25px}.tr .tz summary>span::before{left:11px}
-.tr .tz .tz{background:var(--sf)}.tr .tz .tz .tq>span{padding-left:35px}.tr .tz .tz summary>span::before{left:21px}.tr .tz p{margin:0;padding:8px 0 10px 35px;font-size:13px}
-"""
-
 CSS = """
 :root{--bg:#f4f6f9;--sf:#fff;--ink:#1a1a2e;--mu:#5b6275;--ln:#e0e4ee;--so:#e9ecf5;--ac:#3948b5;--v2:#8a93b8;--good:#1b7a4b;--warn:#a85b0c}
 @media (prefers-color-scheme:dark){:root{--bg:#10132a;--sf:#191d3b;--ink:#e9ebfa;--mu:#a9afd2;--ln:#2a3060;--so:#242a52;--ac:#8e9cff;--v2:#7079a6;--good:#6fd3a0;--warn:#f0ad64}}
@@ -191,23 +179,6 @@ def record_table():
     return f"<p><b>{state}</b></p>" + table(["買い方", "点数", "的中率", "回収率", "過去"], rows)
 
 
-def tree(head, nodes, cls=""):
-    """押すとその中の内訳が開く表。node = (名前, 数字の並び, 中身)。中身は node と説明の文を並べたリストか、説明の文か、None。"""
-    def cells(name, vals):
-        return f"<span>{name}</span>" + "".join(f"<b>{v}</b>" for v in vals)
-
-    def row(name, vals, sub=None):
-        if not sub:
-            return f'<div class="tq">{cells(name, vals)}</div>'
-        inside = "".join(f"<p>{n}</p>" if isinstance(n, str) else row(*n) for n in ([sub] if isinstance(sub, str) else sub))
-        return f'<details><summary class="tq">{cells(name, vals)}</summary><div class="tz">{inside}</div></details>'
-    return f'<div class="tr{cls}"><div class="tq th">{cells(head[0], head[1:])}</div>' + "".join(row(*n) for n in nodes) + "</div>"
-
-
-def hit(roi, rate):
-    return f"{roi}<small>{rate}</small>"
-
-
 # 1位にした馬の成績(一覧と複勝のページに同じものを出す)
 BOTH_IN = [
     ("Wの差が<br>10%以上", ["1,442", "50.1%", "94.4%", hit("99.0%", "83.2%")],
@@ -234,7 +205,7 @@ TOP1 = tree(["", "件数", "勝率", "単勝", "複勝"], [
         ("Wの1位", ["726", "27.8%", "93.7%", hit("113.3%", "67.2%")]),
         ("Wは2位以下", ["2,534", "18.9%", "79.5%", hit("97.4%", "59.0%")])]),
 ])
-# 買い方ごとの成績(予想結果の一覧に出す)。H110の内訳は、H110の2,671点をW1と人気で分け直した数字
+# 買い方ごとの成績(モデルレポートに出す)。H110の内訳は、H110の2,671点をW1と人気で分け直した数字
 WAYS = tree(["", "件数", "的中", "回収率", "10本除く"], [
     ("複勝 H110", ["2,671", "61.8%", "102.6%", "100.4%"], [
         f"{RULE_DESC}の馬を、1レースに1頭だけ買います。直近1年を6分前のオッズで見ると101%（280点）です。",
@@ -589,27 +560,32 @@ page("bet_umaren.html", "馬連・枠連",
 
 (DOCS / "bets.css").write_text(CSS.lstrip() + TREE_CSS, encoding="utf-8")
 
-# 予想結果の一覧(reports.html)の上にも、1位の馬の成績を出す。目印のコメントの間だけを書き換える
-results = DOCS / "reports.html"
-html = results.read_text(encoding="utf-8")
-block = f"""{ichii_block.START}
-<style>{TREE_CSS}.tr{{--bg:#fff;--sf:#fff;--so:#e9ecf5;--ln:#e0e4ee;--mu:#5b6275;--ac:#3948b5}}
-.tr summary{{background:none;box-shadow:none;border-radius:0;margin:0}}.tr summary::after{{display:none}}.tr .tq>span{{text-align:left;font-size:13.5px}}.tr p a{{color:#3948b5}}</style>
+# 過去データの成績はモデルレポート(index.html)に出す。目印のコメントの間だけを書き換える
+report = DOCS / "index.html"
+block = f"""{ichii_block.PAST_START}
+<style>{TREE_CSS}.tr{{--ac:var(--v13)}}.tr p a{{color:var(--ac)}}</style>
 <h2>1位の馬の成績（2013〜26年）</h2>
-<p>行を押すと、その中の内訳が開きます。</p>
+<p class="mu">過去のレースで確かめた成績です。行を押すと、その中の内訳が開きます。</p>
 {TOP1}
-<p>Vは新聞のモデル（V13）、Wは配当の高いワイドで学習した研究用のモデルです。単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。過去の8頭以上のレースを、H110のほかは、オッズを見ずに買った場合の計算です。</p>
+<p class="mu">Vは新聞のモデル（V13）、Wは配当の高いワイドで学習した研究用のモデルです。単勝と複勝は回収率で、複勝の下の薄い数字は3着以内に来た割合です。8頭以上のレースを、H110のほかは、オッズを見ずに買った場合の計算です。</p>
 <h2>買い方ごとの成績（2017〜26年）</h2>
-<p>行を押すと、買い方と内訳が開きます。</p>
+<p class="mu">行を押すと、買い方と内訳が開きます。</p>
 {WAYS}
-<p>確定オッズか実際の払戻で計算した、過去のレースの成績です。件数は点数で、ワイドと三連複はレースの数です。「10本除く」は、大きい当たり10本を除いた回収率です。たくさん試した中から選んだ買い方なので、これからも同じ成績になるとは言えません。</p>
-{ichii_block.END}"""
-results.write_text(ichii_block.put(html, block), encoding="utf-8")
+<p class="mu">確定オッズか実際の払戻で計算した、過去のレースの成績です。件数は点数で、ワイドと三連複はレースの数です。「10本除く」は、大きい当たり10本を除いた回収率です。たくさん試した中から選んだ買い方なので、これからも同じ成績になるとは言えません。</p>
+{ichii_block.PAST_END}"""
+html, n = ichii_block.PAST.subn(lambda _: block, report.read_text(encoding="utf-8"))
+if n != 1:
+    raise SystemExit("index.html に過去データの成績の目印が無い")
+report.write_text(html, encoding="utf-8")
+
+# 予想結果の一覧(reports.html)には、実際の結果だけを出す
+results = DOCS / "reports.html"
+results.write_text(ichii_block.keep(results, results.read_text(encoding="utf-8")), encoding="utf-8")
 
 # ポータルのボタン: 中身が変わるたびにリンクの ?v= を変え、スマホに残った前のページが開かないようにする
 portal = DOCS / "portal.html"
 html = portal.read_text(encoding="utf-8")
-for name in ("bets", "reports"):
+for name in ("bets", "reports", "index"):
     ver = hashlib.md5((DOCS / f"{name}.html").read_bytes()).hexdigest()[:8]
     html = re.sub(rf'href="{name}\.html[^"]*"', f'href="{name}.html?v={ver}"', html)
 portal.write_text(html, encoding="utf-8")
